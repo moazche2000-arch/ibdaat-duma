@@ -90,8 +90,9 @@ const options=[
 ]
 $('finishing').innerHTML=options.map(([id,label])=>
   '<label class="row"><span>'+label+'</span><input role="switch" type="checkbox" id="'+id+'"></label>').join('')
+let quantitySource='perSheet'
 function order(){
-  const data={size,count:num('count'),perSheet:num('perSheet'),weight:num('weight'),points:num('points'),mold:$('mold').checked}
+  const data={size,count:num('count'),[quantitySource]:num(quantitySource),weight:num('weight'),points:num('points'),mold:$('mold').checked}
   for(const key in finish)data[key]=Number($(key+1).checked)+2*Number($(key+2).checked)
   return data
 }
@@ -105,11 +106,12 @@ function choices(){
 }
 function populate(data){
   size=data.size
+  quantitySource=data.sheetCount!==undefined?'sheetCount':'perSheet'
   $('calculator').dataset.sheet=size
   $('sizeText').textContent='70 × '+size
   document.querySelectorAll('[data-size]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.size)===size))
   choices()
-  for(const k of ['count','perSheet','weight','points'])$(k).value=data[k]||(k==='points'?'0':'')
+  for(const k of ['count','perSheet','sheetCount','weight','points'])$(k).value=data[k]||(k==='points'?'0':'')
   for(const k in finish)for(const i of [1,2])$(k+i).checked=!!(data[k]&i)
   $('mold').checked=!!data.mold
   update()
@@ -121,8 +123,13 @@ document.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{
 })
 $('clear').onclick=()=>populate({size})
 $('order').onsubmit=e=>e.preventDefault()
+$('order').onfocusin=e=>{
+  if(e.target.classList.contains('derived'))e.target.select()
+}
 $('order').oninput=e=>{
-  if(['count','perSheet'].includes(e.target.id))e.target.value=digits(e.target.value).replace(/\D/g,'')
+  const id=e.target.id
+  if(id==='perSheet'||id==='sheetCount')quantitySource=id
+  if(['count','perSheet','sheetCount'].includes(id))e.target.value=digits(e.target.value)
   update()
 }
 function connection(ok){
@@ -136,16 +143,36 @@ function empty(msg){
   show('actions',false)
   $('quote').textContent=msg
 }
+function updateQuantities(o){
+  const bySheets=quantitySource==='sheetCount'
+  const source=$(quantitySource),target=$(bySheets?'perSheet':'sheetCount')
+  const inputs=[$('count'),source]
+  const invalid=inputs.some(el=>el.value!==''&&(!/^\d+$/.test(el.value)||Number(el.value)<1||Number(el.value)>1e8))
+  const valid=!invalid&&inputs.every(el=>el.value!=='')
+  const derived=valid?Math.ceil(o.count/o[quantitySource]):0
+  source.classList.remove('derived')
+  target.classList.toggle('derived',valid)
+  target.value=valid?derived:''
+  let hint='أدخل أحد العددين ليُحسب الآخر تلقائيًا.'
+  if(invalid)hint='أدخل عددًا صحيحًا من 1 إلى 100,000,000.'
+  else if(valid){
+    const uneven=o.count%o[quantitySource]!==0
+    hint=bySheets?'الحبات في الشيت محسوبة تلقائيًا'+(uneven?' بالتقريب للأعلى.':'.')
+      :'عدد الشيتات محسوب تلقائيًا'+(uneven?' بالتقريب للأعلى.':'.')
+  }
+  $('quantityHint').textContent=hint
+  return valid
+}
 function update(){
   clearTimeout(timer)
   const id=++seq,o=order()
-  const valid=[o.count,o.perSheet].every(x=>Number.isInteger(x)&&x>0&&x<=1e8)
+  const valid=updateQuantities(o)
   $('sheets').textContent=''
   if(me?.admin&&valid){
-    const sheets=Math.ceil(o.count/o.perSheet)
+    const sheets=num('sheetCount')
     $('sheets').textContent='المطلوب '+fmt(sheets,0)+' شيت  ·  المحتسب '+fmt(Math.ceil(sheets/1000)*1000,0)+' شيت'
   }
-  if(!valid||!o.weight)return empty('أدخل الكمية وعدد العلب في الشيت واختر وزن الورق لعرض السعر.')
+  if(!valid||!o.weight)return empty('أدخل الكمية وعدد الشيتات أو الحبات في الشيت، واختر وزن الورق لعرض السعر.')
   empty('جارٍ حساب السعر…')
   timer=setTimeout(()=>quote(id,o),160)
 }
@@ -228,7 +255,9 @@ async function sendPrice(key){
   const o=order(),r=await quote(seq,o)
   if(!r)return
   if(r[key]!==expected)return notify('تغيّر السعر. راجع العرض ثم شاركه مجددًا.')
-  const text=['إبداعات دوما','المقاس '+o.size+' × 70 سم','الكمية '+fmt(o.count,0)+' علبة','علب في الشيت '+o.perSheet,
+  const sheets=o.sheetCount??Math.ceil(o.count/o.perSheet)
+  const capacity=o.perSheet??Math.ceil(o.count/sheets)
+  const text=['إبداعات دوما','المقاس '+o.size+' × 70 سم','الكمية '+fmt(o.count,0)+' علبة','عدد الشيتات '+fmt(sheets,0),'الحبات في الشيت '+fmt(capacity,0),
     'الورق '+o.weight+' جم','نقاط التلزيق '+o.points,...Object.keys(finish).map(k=>finish[k]+' '+sides[o[k]]),
     o.mold?'قالب جديد':'بدون قالب جديد',(key==='normal'?'السعر الطبيعي ':'أدنى سعر للبيع ')+money(r[key])+' للعلبة'].join('\n')
   if(window.DumaShare)window.DumaShare.send(text)

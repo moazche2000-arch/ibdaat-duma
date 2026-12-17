@@ -6,6 +6,24 @@ import {database} from '../local.mjs'
 import {calculate,defaults,normalize,validateConfig} from '../pricing.mjs'
 
 const order={size:50,count:2500,perSheet:1,weight:250,points:0,printing:1,silver:0,varnish:0,mold:false}
+test('use the entered sheet count even when rounding capacity would cross a pricing tier',()=>{
+  const {perSheet,...base}=order
+  for(const size of [50,100]){
+    for(const [sheetCount,capacity,billed] of [[1,2500,1000],[500,5,1000],[1000,3,1000],[1001,3,2000],[2500,1,3000]]){
+      const normalized=normalize({...base,size,sheetCount},defaults)
+      assert.equal(normalized.perSheet,capacity)
+      const actual=calculate(normalized,defaults)
+      assert.equal(actual.actual,sheetCount)
+      assert.equal(actual.billed,billed)
+    }
+    const byCapacity=normalize({...order,size,perSheet:5},defaults)
+    assert.deepEqual(normalize({...base,size,sheetCount:500},defaults),byCapacity)
+  }
+  for(const sheetCount of [0,-2,1.5,null,undefined,1e9]){
+    assert.throws(()=>normalize({...base,sheetCount},defaults))
+  }
+  assert.throws(()=>normalize({...order,sheetCount:5},defaults))
+})
 test('ceil to full thousands after converting boxes to sheets',()=>{
   for(const [count,perSheet,expected] of [[1,1,1000],[999,1,1000],[1000,1,1000],[1001,1,2000],[2000,1,2000],[2500,1,3000],[2500,3,1000],[4001,2,3000]]){
     for(const size of [50,100]){
@@ -98,6 +116,12 @@ test('registration, approval, persistent session, privacy, synchronization and r
   const pair={minimum:8.5,normal:12}
   await a('special',{order,pair,version:next.version})
   assert.deepEqual((await b('quote',{order})).result,pair)
+  const direct={...order,sheetCount:2500}
+  delete direct.perSheet
+  assert.deepEqual((await b('quote',{order:direct})).result,pair)
+  const different={...direct,sheetCount:1001}
+  assert.equal((await a('quote',{order:different})).result.billed,2000)
+  assert.deepEqual(Object.keys((await b('quote',{order:different})).result),['normal','minimum'])
   assert.equal((await a('quote',{order})).result.normal,12)
   for(const path of ['save','records','remove','create'])await a(path,user,404)
   await a('password',user,403)

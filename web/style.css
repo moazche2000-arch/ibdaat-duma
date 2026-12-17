@@ -54,6 +54,11 @@ nav button{flex:1}
 .fields span:before{content:'';background:var(--dot);width:7px;height:7px;flex:none;border-radius:50%;box-shadow:0 0 0 3px var(--tint)}
 .fields input,.fields select{text-align:center;font-weight:700;color:#13263F;border-radius:12px;margin-top:8px;padding:6px;scroll-margin-top:190px}
 .fields input{direction:ltr}
+.fields .total-boxes,#quantityHint{grid-column:1/-1}
+.fields label.total-boxes{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:10px}
+.fields .total-boxes input{margin:0}
+.fields input.derived{color:var(--ink);background:var(--tint);border-color:var(--edge)}
+#quantityHint{color:var(--ink);text-align:center;font-size:.85rem}
 .fields label:focus-within{border-color:var(--dot);box-shadow:0 0 0 3px var(--tint)}
 .fields input:focus,.fields select:focus{outline:0;border-color:#C99A4B}
 #sheets:empty{display:none}

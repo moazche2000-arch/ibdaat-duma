@@ -49,8 +49,10 @@
 <button id="clear" type="button" class="link">تفريغ</button>
 </div>
 <div class="grid fields">
-<label><span>عدد العلب الكامل</span><input id="count" inputmode="numeric" maxlength="12" required></label>
-<label><span>عدد الحبات في الشيت</span><input id="perSheet" inputmode="numeric" maxlength="9" required></label>
+<label class="total-boxes"><span>عدد العلب الكامل</span><input id="count" inputmode="numeric" maxlength="12" required></label>
+<label><span>عدد الشيتات</span><input id="sheetCount" inputmode="numeric" maxlength="12" aria-describedby="quantityHint"></label>
+<label><span>الحبات في الشيت</span><input id="perSheet" inputmode="numeric" maxlength="12" aria-describedby="quantityHint"></label>
+<small id="quantityHint" aria-live="polite">أدخل أحد العددين ليُحسب الآخر تلقائيًا.</small>
 <label><span>الجراماج</span><select id="weight" required></select></label>
 <label><span>نقاط التلزيق</span><select id="points"></select></label>
 </div>
