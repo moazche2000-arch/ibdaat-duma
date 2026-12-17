@@ -83,8 +83,13 @@ $('login').onsubmit=handle(async e=>{
   }catch(error){$('error').textContent=error.message}
 })
 $('exit').onclick=handle(async()=>{await api('logout');signedOut()})
-$('finishing').innerHTML=Object.entries(finish).map(([key,label])=>
-  '<div class="row"><span>'+label+'</span>'+[1,2].map(i=>'<label><input type="checkbox" id="'+key+i+'" aria-label="'+label+' '+sides[i]+'">'+sides[i]+'</label>').join('')+'</div>').join('')
+const options=[
+  ['printing1','طباعة داخلية'],['printing2','طباعة خارجية'],
+  ['silver1','سولفان داخلي'],['silver2','سولفان خارجي'],
+  ['varnish1','ورنيش داخلي'],['varnish2','ورنيش خارجي'],['mold','قالب جديد']
+]
+$('finishing').innerHTML=options.map(([id,label])=>
+  '<label class="row"><span>'+label+'</span><input role="switch" type="checkbox" id="'+id+'"></label>').join('')
 function order(){
   const data={size,count:num('count'),perSheet:num('perSheet'),weight:num('weight'),points:num('points'),mold:$('mold').checked}
   for(const key in finish)data[key]=Number($(key+1).checked)+2*Number($(key+2).checked)
@@ -92,7 +97,7 @@ function order(){
 }
 function choices(){
   const {weights,points}=me.choices[size]
-  for(const [id,values,caption,unit] of [['weight',weights,'اختر الوزن',' جم'],['points',points,'بدون','']]){
+  for(const [id,values,caption,unit] of [['weight',weights,'اختر الجراماج',' جم'],['points',points,'بدون','']]){
     const prev=$(id).value
     $(id).replaceChildren(new Option(caption,id==='weight'?'':'0'),...values.map(n=>new Option(n+unit,n)))
     if(values.includes(prev))$(id).value=prev
@@ -100,6 +105,8 @@ function choices(){
 }
 function populate(data){
   size=data.size
+  $('calculator').dataset.sheet=size
+  $('sizeText').textContent='70 × '+size
   document.querySelectorAll('[data-size]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.size)===size))
   choices()
   for(const k of ['count','perSheet','weight','points'])$(k).value=data[k]||(k==='points'?'0':'')
@@ -134,7 +141,7 @@ function update(){
   const id=++seq,o=order()
   const valid=[o.count,o.perSheet].every(x=>Number.isInteger(x)&&x>0&&x<=1e8)
   const sheets=Math.ceil(o.count/o.perSheet)
-  $('sheets').textContent=valid?'المطلوب '+fmt(sheets,0)+' شيت  ·  المحتسب '+fmt(Math.ceil(sheets/1000)*1000,0):'كل جزء من الألف يُحتسب ألف شيت كاملة'
+  $('sheets').textContent=valid?'المطلوب '+fmt(sheets,0)+' شيت  ·  المحتسب '+fmt(Math.ceil(sheets/1000)*1000,0)+' شيت':''
   if(!valid||!o.weight)return empty('أدخل الكمية وعدد العلب في الشيت واختر وزن الورق لعرض السعر.')
   empty('جارٍ حساب السعر…')
   timer=setTimeout(()=>quote(id,o),160)
@@ -146,11 +153,12 @@ async function quote(id,o){
     if(id!==seq||!me)return
     connection(true)
     const r=result=data.result
-    $('quote').innerHTML='أدنى سعر للبيع<b>'+money(r.minimum)+'</b><small>للعلبة الواحدة</small>'
+    $('quote').innerHTML='<div class="normal-price">'+line('السعر الطبيعي',money(r.normal))+'</div>'+
+      '<div class="minimum-price">'+line('أدنى سعر للبيع',money(r.minimum))+'</div><small>للعلبة الواحدة</small>'
     show('actions')
     show('override',me.admin)
     if(me.admin){
-      $('quote').innerHTML+=line('السعر الطبيعي',money(r.normal))+(r.manual?'<small>سعران ثابتان لهذا الطلب</small>':'')
+      if(r.manual)$('quote').innerHTML+='<small> · سعران ثابتان لهذا الطلب</small>'
       const labels={paper:'الورق',cutting:'التكسير',printing:'الطباعة',silver:'السولفان',varnish:'الورنيش',glue:'التلزيق',mold:'القالب'}
       $('details').innerHTML='<h3>تفاصيل التكلفة</h3>'+Object.entries(r.costs).filter(([,n])=>n).map(([k,n])=>line(labels[k],money(n))).join('')+line('إجمالي التكلفة',money(r.total))+line('تكلفة العلبة',fmt(r.unit,4)+' ر.س')
       show('details')
@@ -187,7 +195,7 @@ async function refresh(force=false){
 async function start(){
   try{me=await api('me')}catch(e){signedOut();if(!e.server)$('error').textContent=e.message;return}
   $('identity').textContent=me.name+(me.admin?' · مدير':'')
-  for(const id of ['settings','accounts'])show(id,me.admin)
+  show('management',me.admin)
   show('loading',false);show('gate',false);show('workspace')
   connection(true)
   populate({size:50})
@@ -196,20 +204,28 @@ setInterval(()=>refresh(),3000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(me)update();refresh(true)}})
 window.addEventListener('online',()=>refresh(true))
 window.addEventListener('offline',()=>{if(me){seq++;connection(false);empty('تعذّر تأكيد السعر دون إنترنت')}})
-$('share').onclick=handle(async()=>{
+$('share').onclick=()=>{
+  modal('مشاركة السعر','<div class="share-options"><button id="sendNormal" class="normal-price">السعر الطبيعي · '+money(result.normal)+'</button><button id="sendMin" class="minimum-price">أدنى سعر للبيع · '+money(result.minimum)+'</button></div>')
+  $('sendNormal').onclick=handle(()=>sendPrice('normal'))
+  $('sendMin').onclick=handle(()=>sendPrice('minimum'))
+}
+async function sendPrice(key){
+  const expected=result?.[key]
+  closeModal()
   const o=order(),r=await quote(seq,o)
   if(!r)return
+  if(r[key]!==expected)return notify('تغيّر السعر. راجع العرض ثم شاركه مجددًا.')
   const text=['إبداعات دوما','المقاس '+o.size+' × 70 سم','الكمية '+fmt(o.count,0)+' علبة','علب في الشيت '+o.perSheet,
     'الورق '+o.weight+' جم','نقاط التلزيق '+o.points,...Object.keys(finish).map(k=>finish[k]+' '+sides[o[k]]),
-    o.mold?'قالب جديد':'بدون قالب جديد','أدنى سعر للبيع '+money(r.minimum)+' للعلبة'].join('\n')
+    o.mold?'قالب جديد':'بدون قالب جديد',(key==='normal'?'السعر الطبيعي ':'أدنى سعر للبيع ')+money(r[key])+' للعلبة'].join('\n')
   if(window.DumaShare)window.DumaShare.send(text)
   else if(navigator.share)await navigator.share({text})
   else{await navigator.clipboard.writeText(text);notify('تم نسخ العرض')}
-})
+}
 const field=(id,label,value='')=>'<label>'+label+'<input id="'+id+'" type="number" min="0" step="any" required inputmode="decimal" value="'+value+'"></label>'
 $('override').onclick=()=>{
   const o=order(),version=me.version
-  modal('سعر البيع للعلبة','<form id="pair"><p>يُطبَّق السعران على جميع الموظفين عند تطابق المقاس والكمية وكل المواصفات. يبقيان ثابتين حتى تعيد الحساب التلقائي.</p><div class="grid">'+field('min','أدنى سعر',result.minimum)+field('normal','السعر الطبيعي',result.normal)+'</div><button class="primary">اعتماد السعرين</button><button type="button" id="automatic">العودة للحساب التلقائي</button></form>')
+  modal('سعر البيع للعلبة','<form id="pair"><p>يُطبَّق السعران على جميع الموظفين عند تطابق المقاس والكمية وكل المواصفات. يبقيان ثابتين حتى تعيد الحساب التلقائي.</p><div class="grid">'+field('normal','السعر الطبيعي',result.normal)+field('min','أدنى سعر للبيع',result.minimum)+'</div><button class="primary">اعتماد السعرين</button><button type="button" id="automatic">العودة للحساب التلقائي</button></form>')
   const save=async pair=>{await api('special',{order:o,pair,version});closeModal();await refresh(true)}
   $('pair').onsubmit=handle(()=>save({minimum:num('min'),normal:num('normal')}))
   $('automatic').onclick=handle(()=>save(null))
@@ -229,7 +245,7 @@ function ratesForm(data){
       return group(title,fields({[key+'First']:'أول ألف',[key+'Next']:'كل ألف إضافية',[key+'Fixed']:'رسم مرة بعد الألف الأولى'}))
     }
     const html='<div class="tabs">'+[50,100].map(n=>'<button dir="ltr" id="tab'+n+'" class="'+(active===n?'selected':'')+'">70 × '+n+'</button>').join('')+'</div><form id="ratesForm"><p>كل القيم بالريال. الأسعار الثابتة لطلب محدد تبقى كما هي عند تغيير الهوامش.</p><div>'+
-    group('الزيادة على التكلفة',fields({minMargin:'هامش الأدنى %',normalMargin:'هامش الطبيعي %'}))+
+    group('الزيادة على التكلفة',fields({normalMargin:'نسبة السعر الطبيعي %',minMargin:'نسبة أدنى سعر %'}))+
     custom('paper','سعر الرزمة لكل 100 شيت','جرام')+fields({factor:'معامل سعر الشيت'})+
     tier('cut','التكسير')+tier('print','الطباعة لكل وجه')+
     group('التشطيب والقالب',fields({silver:'سولفان للشيت والوجه',varnish:'ورنيش للشيت والوجه',mold:'القالب الجديد'}))+
@@ -266,73 +282,47 @@ function ratesForm(data){
 $('settings').onclick=handle(async()=>ratesForm(await api('rates')))
 async function users(){
   const {rows}=await api('users')
-  modal('إدارة الحسابات','<form id="userForm"><label>اسم موظف جديد<input name="name" required minlength="2" maxlength="40" autocomplete="off"></label><label>كلمة السر<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label><button class="primary">إضافة موظف</button></form><div class="list"></div>')
-  $('userForm').onsubmit=handle(async e=>{await api('create',Object.fromEntries(new FormData(e.target)));await users()})
+  modal('إدارة الحسابات','<div id="requests"></div><div id="members"></div>')
+  const pending=rows.filter(row=>row.active===-1)
+  $('requests').innerHTML='<h3>طلبات التسجيل ('+pending.length+')</h3>'+(pending.length?'':'<p>لا توجد طلبات بانتظار الموافقة.</p>')
+  $('members').innerHTML='<h3>الحسابات</h3>'
   for(const row of rows){
     const el=document.createElement('div')
     el.className='row line'
-    el.innerHTML='<div>'+escapeText(row.name)+'<small>'+(row.name==='Doma'?'مدير':row.active===-1?'بانتظار الموافقة':row.active?'نشط':'معطّل')+'</small></div><button>كلمة السر</button>'
-    el.querySelector('button').onclick=()=>{
-      modal('تغيير كلمة السر','<form id="change"><p>سيتم إنهاء الجلسات المحفوظة لحساب '+escapeText(row.name)+'</p><label>كلمة السر الجديدة<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label><button class="primary">اعتماد التغيير</button></form>')
-      $('change').onsubmit=handle(async e=>{
-        await api('password',{name:row.name,password:e.target.elements.password.value})
-        if(row.name==='Doma')signedOut()
-        else await users()
-      })
-    }
-    if(row.active===-1){
-      el.querySelector('button').remove()
-      for(const [path,label] of [['approve','موافقة'],['reject','رفض']]){
-        const b=document.createElement('button')
-        b.textContent=label
-        b.className=path==='approve'?'link':'danger'
-        b.onclick=handle(async()=>{await api(path,{name:row.name});await users()})
-        el.appendChild(b)
-      }
-    }else if(row.name!=='Doma'){
+    const admin=row.name==='Doma'
+    const state=admin?'مدير':({'-1':'بانتظار الموافقة','-2':'طلب مرفوض',0:'محظور',1:'نشط'})[row.active]
+    el.innerHTML='<div><bdi>'+escapeText(row.name)+'</bdi><small>'+state+'</small></div>'
+    function action(label,style,run){
       const b=document.createElement('button')
-      b.textContent=row.active?'تعطيل':'تفعيل'
-      b.onclick=handle(async()=>{await api('toggle',{name:row.name});await users()})
+      b.textContent=label
+      b.className=style
+      b.onclick=handle(async()=>{b.disabled=true;try{await run()}finally{b.disabled=false}})
       el.appendChild(b)
     }
-    $('panel').querySelector('.list').appendChild(el)
+    async function change(path){
+      await api(path,{name:row.name})
+      await users()
+    }
+    if(admin){
+      action('كلمة سري','',()=>{
+        modal('تغيير كلمة سري','<form id="change"><p>سيتم إنهاء جميع جلسات حساب المدير.</p><label>كلمة السر الجديدة<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label><button class="primary">اعتماد التغيير</button></form>')
+        $('change').onsubmit=handle(async e=>{
+          await api('password',{name:row.name,password:e.target.elements.password.value})
+          signedOut()
+        })
+      })
+    }else if(row.active===-1){
+      action('موافقة','approve',()=>change('approve'))
+      action('رفض','danger',()=>change('reject'))
+    }else if(row.active===1){
+      action('حظر','danger',async()=>{
+        if(confirm('حظر حساب '+row.name+' وإنهاء جلساته؟'))await change('block')
+      })
+    }else if(row.active===0){
+      action('رفع الحظر','approve',()=>change('unblock'))
+    }
+    $(row.active===-1?'requests':'members').appendChild(el)
   }
 }
 $('accounts').onclick=handle(users)
-async function edit(kind,record={}){
-  const project=kind==='project',o=record.order||order()
-  const customers=project?(await api('records',{kind:'customer'})).rows:[]
-  modal(project?'حفظ مشروع':'بيانات العميل','<form id="editor"><label>'+(project?'اسم المشروع':'اسم العميل')+'<input required maxlength="100" id="title"></label><label>'+(project?'العميل أو ملاحظة':'الهاتف أو ملاحظة')+'<input id="note" list="people" maxlength="500"></label><datalist id="people">'+customers.map(r=>'<option value="'+escapeText(r.title)+'"></option>').join('')+'</datalist>'+(project?'<p>تُحفظ المواصفات ويُعاد التسعير عند فتح المشروع.</p>':'')+'<button class="primary">حفظ</button></form>')
-  $('title').value=record.title||''
-  $('note').value=record.note||''
-  $('editor').onsubmit=handle(async()=>{
-    await api('save',{kind,id:record.id,title:$('title').value,note:$('note').value,order:o})
-    closeModal()
-    notify('تم الحفظ')
-  })
-}
-async function records(kind){
-  const {rows}=await api('records',{kind})
-  const project=kind==='project'
-  modal(project?'المشاريع':'العملاء',(project?'':'<button class="primary" id="add">إضافة عميل</button>')+(rows.length?'':'<p>لا توجد سجلات محفوظة بعد.</p>'))
-  if(!project)$('add').onclick=handle(()=>edit(kind))
-  for(const row of rows){
-    const el=document.createElement('div')
-    el.className='row line'
-    el.innerHTML='<div>'+escapeText(row.title)+'<small>'+escapeText(row.note)+'</small></div><button>'+(project?'فتح':'تعديل')+'</button><button class="danger">حذف</button>'
-    el.children[1].onclick=handle(async()=>{
-      if(!project)return edit(kind,row)
-      closeModal()
-      populate(row.order)
-      window.scrollTo(0,0)
-    })
-    el.children[2].onclick=handle(async()=>{
-      if(confirm('حذف '+row.title+'؟')){await api('remove',{kind,id:row.id});await records(kind)}
-    })
-    $('panel').appendChild(el)
-  }
-}
-$('projects').onclick=handle(()=>records('project'))
-$('customers').onclick=handle(()=>records('customer'))
-$('save').onclick=handle(()=>edit('project'))
 start()

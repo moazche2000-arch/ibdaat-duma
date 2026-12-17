@@ -13,7 +13,7 @@ export function database(file=':memory:'){
     },
     batch(statements){
       db.exec('BEGIN')
-      try{const r=statements.map(s=>s.run());db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}
+      try{const r=statements.map(s=>s.all());db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}
     }
   }
 }

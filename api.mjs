@@ -55,7 +55,7 @@ export async function api(req,env){
       let diff=0
       for(let i=0;i<expected.length;i++)diff|=expected.charCodeAt(i)^got.charCodeAt(i)
       check(diff===0&&user,loginError,401)
-      check(user.active===1,user.active===-1?'طلبك قيد المراجعة. انتظر موافقة المدير.':'الحساب غير مفعّل. راجع المدير.',403)
+      check(user.active===1,user.active===-1?'طلبك قيد المراجعة. انتظر موافقة المدير.':user.active===-2?'رفض المدير طلب التسجيل.':'الحساب محظور. راجع المدير.',403)
       const id=random(32)
       await db.batch([
         sql('DELETE FROM attempts WHERE key=? OR until_ms<?',ip,now),
@@ -88,26 +88,7 @@ export async function api(req,env){
     if(path==='quote'){
       const order=normalize(body.order,rates)
       const result=calculate(order,rates,specials[JSON.stringify(order)])
-      return reply({version,result:admin?result:{minimum:result.minimum}})
-    }
-    if(['records','save','remove'].includes(path)){
-      const {kind,id}=body
-      check(['customer','project'].includes(kind))
-      if(path==='records'){
-        const rows=await list('SELECT id,data FROM records WHERE owner=? AND kind=? ORDER BY created DESC',name,kind)
-        return reply({rows:rows.map(r=>({id:r.id,...JSON.parse(r.data)}))})
-      }
-      if(path==='remove'){
-        await run('DELETE FROM records WHERE owner=? AND kind=? AND id=?',name,kind,id)
-      }else{
-        const title=String(body.title||'').trim().slice(0,100),note=String(body.note||'').slice(0,500)
-        check(title,'أدخل الاسم')
-        const data={title,note}
-        if(kind==='project')data.order=normalize(body.order,rates)
-        if(id)await run('UPDATE records SET data=? WHERE owner=? AND kind=? AND id=?',JSON.stringify(data),name,kind,id)
-        else await run('INSERT INTO records VALUES(?,?,?,?,?)',random(16),name,kind,JSON.stringify(data),now)
-      }
-      return reply({ok:true})
+      return reply({version,result:admin?result:{normal:result.normal,minimum:result.minimum}})
     }
     check(admin,'صلاحية المدير مطلوبة',403)
     if(path==='rates')return reply({version,rates,defaults})
@@ -128,28 +109,24 @@ export async function api(req,env){
     if(path==='users')return reply({rows:await list('SELECT name,active FROM users ORDER BY active=-1 DESC,name')})
     const target=String(body.name||'').trim()
     check(/^[\p{L}\p{N}_. -]{2,40}$/u.test(target),'أدخل اسم مستخدم صالحًا')
-    if(path==='create'||path==='password'){
+    if(path==='password'){
+      check(target===name,'يمكنك تغيير كلمة سر حسابك فقط',403)
       check(typeof body.password==='string'&&body.password.length>=8&&body.password.length<=128,'أدخل كلمة سر من 8 إلى 128 رمزًا')
       const value=await verifier(body.password)
-      if(path==='create'){
-        check(await one('INSERT OR IGNORE INTO users(name,verifier) VALUES(?,?) RETURNING name',target,value),'اسم المستخدم موجود')
-      }else{
-        const user=await one('SELECT name FROM users WHERE name=?',target)
-        check(user)
-        await db.batch([sql('UPDATE users SET verifier=? WHERE name=?',value,user.name),
-          sql('DELETE FROM sessions WHERE name=?',user.name)])
-      }
+      await db.batch([sql('UPDATE users SET verifier=? WHERE name=?',value,name),
+        sql('DELETE FROM sessions WHERE name=?',name)])
       return reply({ok:true})
     }
-    if(path==='toggle'||path==='approve'||path==='reject'){
+    // Pending (-1) and rejected (-2) are distinct from blocked (0).
+    const transitions={approve:[-1,1],reject:[-1,-2],block:[1,0],unblock:[0,1]}
+    if(Object.hasOwn(transitions,path)){
       const user=await one('SELECT name FROM users WHERE name=?',target)
       check(user&&user.name!=='Doma')
-      if(path==='approve'||path==='reject'){
-        check(await one('UPDATE users SET active=? WHERE name=? AND active=-1 RETURNING name',path==='approve'?1:0,user.name),'تمت مراجعة الطلب')
-        return reply({ok:true})
-      }
-      await db.batch([sql('UPDATE users SET active=1-active WHERE name=? AND active IN (0,1)',user.name),
-        sql('DELETE FROM sessions WHERE name=?',user.name)])
+      const [from,to]=transitions[path]
+      const statements=[sql('UPDATE users SET active=? WHERE name=? AND active=? RETURNING name',to,user.name,from)]
+      if(path==='block')statements.push(sql('DELETE FROM sessions WHERE name=?',user.name))
+      const [changed]=await db.batch(statements)
+      check(changed.results?.length===1,'تغيّرت حالة الحساب، أعد فتح الحسابات',409)
       return reply({ok:true})
     }
     return reply({error:'غير موجود'},404)

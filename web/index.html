@@ -31,39 +31,43 @@
 </form>
 </section>
 <div id="workspace" hidden>
+<div class="sticky">
 <header>
-<div class="row wrap"><svg viewBox="0 0 80 80"><use href="#logo"/></svg><div><h1>إبداعات دوما</h1><span id="identity"></span></div>
+<div class="row wrap brand"><div class="brand-icon" aria-hidden="true">📦</div><div><h1>إبداعات دوما</h1><p>حاسبة تسعير العلب · <bdi id="identity"></bdi></p></div>
 <button id="exit">خروج</button></div>
-<nav class="wrap"><button id="projects">المشاريع</button><button id="customers">العملاء</button><button id="settings" hidden>الأسعار</button><button id="accounts" hidden>الحسابات</button></nav>
+<nav class="wrap" hidden id="management"><button id="settings">⚙ إعدادات الأسعار</button><button id="accounts">الحسابات</button></nav>
 </header>
-<main class="wrap">
-<div class="row"><h2>تسعير العلب</h2><small id="status"></small></div>
-<div class="layout">
-<form id="order" class="card">
-<div class="row"><h3>مقاس الشيت <small>سم</small></h3><button id="clear" type="button" class="link">تفريغ</button></div>
-<div class="tabs"><button type="button" data-size="50" dir="ltr" class="selected">70 × 50</button><button type="button" data-size="100" dir="ltr">70 × 100</button></div>
-<div class="grid">
-<label>عدد العلب<input id="count" inputmode="numeric" placeholder="مثال 2500" maxlength="12" required></label>
-<label>علب في الشيت<input id="perSheet" inputmode="numeric" placeholder="مثال 4" maxlength="9" required></label>
-<label>وزن الورق<select id="weight" required></select></label>
-<label>نقاط التلزيق<select id="points"></select></label>
+<div class="tabs wrap" aria-label="مقاس الشيت">
+<button type="button" data-size="50" dir="ltr" class="selected">70 × 50</button>
+<button type="button" data-size="100" dir="ltr">70 × 100</button>
 </div>
-<div id="sheets"></div>
-<h3>الطباعة والتشطيب</h3>
-<div id="finishing"></div>
-<label class="row mold">قالب جديد<input type="checkbox" id="mold"></label>
+</div>
+<main class="wrap" id="calculator">
+<form id="order">
+<div class="row controls">
+<h2 class="size-badge">📐 الحجم <bdi dir="ltr" id="sizeText"></bdi> سم</h2>
+<button id="clear" type="button" class="link">تفريغ</button>
+</div>
+<div class="grid fields">
+<label><span>عدد العلب الكامل</span><input id="count" inputmode="numeric" maxlength="12" required></label>
+<label><span>عدد الحبات في الشيت</span><input id="perSheet" inputmode="numeric" maxlength="9" required></label>
+<label><span>الجراماج</span><select id="weight" required></select></label>
+<label><span>نقاط التلزيق</span><select id="points"></select></label>
+</div>
+<div id="finishing" class="card"></div>
 </form>
-<div>
 <section class="card result">
+<div class="row results-header"><h2>نتائج التسعير</h2><small id="status"></small></div>
+<div class="results-body">
+<div id="sheets"></div>
 <div id="quote" aria-live="polite"></div>
 <div id="actions" hidden>
-<div class="grid"><button id="share">مشاركة السعر</button><button id="save">حفظ المشروع</button></div>
 <button id="override" hidden>تحديد سعرَي البيع لهذا الطلب</button>
+<button id="share">مشاركة السعر</button>
+</div>
+<div hidden id="details"></div>
 </div>
 </section>
-<section class="card" hidden id="details"></section>
-</div>
-</div>
 </main>
 </div>
 <dialog id="modal"><div class="row heading"><h2 id="caption"></h2><button id="close" aria-label="إغلاق">×</button></div><div id="panel"></div></dialog>
