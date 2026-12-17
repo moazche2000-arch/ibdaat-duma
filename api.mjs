@@ -72,18 +72,18 @@ export async function api(req,env){
       return reply({ok:true})
     }
     check(key,expired,401)
-    const row=await one('SELECT users.name,expires,version,rates,specials FROM sessions JOIN users ON users.name=sessions.name JOIN pricing ON pricing.id=1 WHERE token=? AND expires>? AND active=1',key,now)
+    const row=await one('SELECT users.name,users.is_admin,expires,version,rates,specials FROM sessions JOIN users ON users.name=sessions.name JOIN pricing ON pricing.id=1 WHERE token=? AND expires>? AND active=1',key,now)
     check(row,expired,401)
     if(row.expires-now<lifetime*900){
       await run('UPDATE sessions SET expires=? WHERE token=?',now+lifetime*1000,key)
       cookie(token)
     }
-    const {name,version}=row,admin=name==='Doma'
+    const {name,version}=row,owner=name==='Doma',admin=owner||row.is_admin===1
     const rates=JSON.parse(row.rates),specials=JSON.parse(row.specials)
     if(path==='me'){
       const choices={}
       for(const size of [50,100])choices[size]={weights:Object.keys(rates[size].paper),points:Object.keys(rates[size].glue)}
-      return reply({name,admin,version,choices,release:env.RELEASE})
+      return reply({name,admin,owner,version,choices,release:env.RELEASE})
     }
     if(path==='quote'){
       const order=normalize(body.order,rates)
@@ -106,9 +106,17 @@ export async function api(req,env){
       check(changed,'تغيّرت الأسعار، حاول مجددًا',409)
       return reply(changed)
     }
-    if(path==='users')return reply({rows:await list('SELECT name,active FROM users ORDER BY active=-1 DESC,name')})
+    if(path==='users')return reply({rows:await list("SELECT name,active,(name='Doma' OR is_admin=1) AS admin FROM users ORDER BY active=-1 DESC,admin DESC,name")})
     const target=String(body.name||'').trim()
     check(/^[\p{L}\p{N}_. -]{2,40}$/u.test(target),'أدخل اسم مستخدم صالحًا')
+    if(path==='grant-admin'||path==='revoke-admin'){
+      check(owner,'تعديل صلاحيات الإدارة متاح للمدير الرئيسي فقط',403)
+      check(target.toLowerCase()!=='doma','لا يمكن تغيير صلاحية المدير الرئيسي')
+      const role=path==='grant-admin'?1:0
+      const changed=await one("UPDATE users SET is_admin=? WHERE name=? AND name<>'Doma' AND active=1 AND is_admin=? RETURNING name",role,target,1-role)
+      check(changed,'تأكد من حالة الحساب وصلاحيته ثم أعد المحاولة',409)
+      return reply({ok:true})
+    }
     if(path==='password'){
       check(target===name,'يمكنك تغيير كلمة سر حسابك فقط',403)
       check(typeof body.password==='string'&&body.password.length>=8&&body.password.length<=128,'أدخل كلمة سر من 8 إلى 128 رمزًا')
@@ -120,11 +128,12 @@ export async function api(req,env){
     // Pending (-1) and rejected (-2) are distinct from blocked (0).
     const transitions={approve:[-1,1],reject:[-1,-2],block:[1,0],unblock:[0,1]}
     if(Object.hasOwn(transitions,path)){
-      const user=await one('SELECT name FROM users WHERE name=?',target)
+      const user=await one('SELECT name,is_admin FROM users WHERE name=?',target)
       check(user&&user.name!=='Doma')
+      check(!user.is_admin,'يجب سحب صلاحية الإدارة أولًا',403)
       const [from,to]=transitions[path]
-      const statements=[sql('UPDATE users SET active=? WHERE name=? AND active=? RETURNING name',to,user.name,from)]
-      if(path==='block')statements.push(sql('DELETE FROM sessions WHERE name=?',user.name))
+      const statements=[sql('UPDATE users SET active=? WHERE name=? AND active=? AND is_admin=0 RETURNING name',to,user.name,from)]
+      if(path==='block')statements.push(sql('DELETE FROM sessions WHERE name=? AND EXISTS (SELECT 1 FROM users WHERE name=? AND active=0 AND is_admin=0)',user.name,user.name))
       const [changed]=await db.batch(statements)
       check(changed.results?.length===1,'تغيّرت حالة الحساب، أعد فتح الحسابات',409)
       return reply({ok:true})

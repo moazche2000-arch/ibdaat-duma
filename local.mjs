@@ -5,6 +5,7 @@ import worker from './dist/server/index.js'
 export function database(file=':memory:'){
   const db=new DatabaseSync(file)
   if(!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='users'").get())db.exec(readFileSync('drizzle/0000.sql','utf8'))
+  if(!db.prepare("PRAGMA table_info(users)").all().some(c=>c.name==='is_admin'))db.exec(readFileSync('drizzle/0001_admin.sql','utf8'))
   return {
     prepare(q){
       const st=db.prepare(q)

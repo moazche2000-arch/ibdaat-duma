@@ -140,8 +140,11 @@ function update(){
   clearTimeout(timer)
   const id=++seq,o=order()
   const valid=[o.count,o.perSheet].every(x=>Number.isInteger(x)&&x>0&&x<=1e8)
-  const sheets=Math.ceil(o.count/o.perSheet)
-  $('sheets').textContent=valid?'المطلوب '+fmt(sheets,0)+' شيت  ·  المحتسب '+fmt(Math.ceil(sheets/1000)*1000,0)+' شيت':''
+  $('sheets').textContent=''
+  if(me?.admin&&valid){
+    const sheets=Math.ceil(o.count/o.perSheet)
+    $('sheets').textContent='المطلوب '+fmt(sheets,0)+' شيت  ·  المحتسب '+fmt(Math.ceil(sheets/1000)*1000,0)+' شيت'
+  }
   if(!valid||!o.weight)return empty('أدخل الكمية وعدد العلب في الشيت واختر وزن الورق لعرض السعر.')
   empty('جارٍ حساب السعر…')
   timer=setTimeout(()=>quote(id,o),160)
@@ -157,7 +160,7 @@ async function quote(id,o){
       '<div class="minimum-price">'+line('أدنى سعر للبيع',money(r.minimum))+'</div><small>للعلبة الواحدة</small>'
     show('actions')
     show('override',me.admin)
-    if(me.admin){
+    if(me.admin&&r.costs){
       if(r.manual)$('quote').innerHTML+='<small> · سعران ثابتان لهذا الطلب</small>'
       const labels={paper:'الورق',cutting:'التكسير',printing:'الطباعة',silver:'السولفان',varnish:'الورنيش',glue:'التلزيق',mold:'القالب'}
       $('details').innerHTML='<h3>تفاصيل التكلفة</h3>'+Object.entries(r.costs).filter(([,n])=>n).map(([k,n])=>line(labels[k],money(n))).join('')+line('إجمالي التكلفة',money(r.total))+line('تكلفة العلبة',fmt(r.unit,4)+' ر.س')
@@ -176,9 +179,15 @@ async function refresh(force=false){
     const data=await api('me')
     if(me!==before)return
     if(data.name!==me.name||data.release!==me.release)return location.reload()
+    const roleChanged=data.admin!==me.admin
     const changed=data.version!==me.version
     me=data
-    if(changed||force||!connected){
+    if(roleChanged){
+      closeModal()
+      $('details').replaceChildren()
+      displayRole()
+    }
+    if(changed||roleChanged||force||!connected){
       choices()
       update()
       if(changed)notify('تم تحديث الأسعار')
@@ -192,10 +201,14 @@ async function refresh(force=false){
     }
   }finally{polling=false}
 }
-async function start(){
-  try{me=await api('me')}catch(e){signedOut();if(!e.server)$('error').textContent=e.message;return}
+function displayRole(){
   $('identity').textContent=me.name+(me.admin?' · مدير':'')
   show('management',me.admin)
+  show('sheets',me.admin)
+}
+async function start(){
+  try{me=await api('me')}catch(e){signedOut();if(!e.server)$('error').textContent=e.message;return}
+  displayRole()
   show('loading',false);show('gate',false);show('workspace')
   connection(true)
   populate({size:50})
@@ -289,8 +302,7 @@ async function users(){
   for(const row of rows){
     const el=document.createElement('div')
     el.className='row line'
-    const admin=row.name==='Doma'
-    const state=admin?'مدير':({'-1':'بانتظار الموافقة','-2':'طلب مرفوض',0:'محظور',1:'نشط'})[row.active]
+    const state=row.name==='Doma'?'المدير الرئيسي':row.admin?'مدير':({'-1':'بانتظار الموافقة','-2':'طلب مرفوض',0:'محظور',1:'نشط'})[row.active]
     el.innerHTML='<div><bdi>'+escapeText(row.name)+'</bdi><small>'+state+'</small></div>'
     function action(label,style,run){
       const b=document.createElement('button')
@@ -303,7 +315,7 @@ async function users(){
       await api(path,{name:row.name})
       await users()
     }
-    if(admin){
+    if(row.name===me.name){
       action('كلمة سري','',()=>{
         modal('تغيير كلمة سري','<form id="change"><p>سيتم إنهاء جميع جلسات حساب المدير.</p><label>كلمة السر الجديدة<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label><button class="primary">اعتماد التغيير</button></form>')
         $('change').onsubmit=handle(async e=>{
@@ -311,10 +323,17 @@ async function users(){
           signedOut()
         })
       })
+    }else if(row.admin){
+      if(me.owner)action('سحب الإدارة','danger',async()=>{
+        if(confirm('سحب صلاحيات الإدارة من '+row.name+' وإبقاؤه موظفًا؟'))await change('revoke-admin')
+      })
     }else if(row.active===-1){
       action('موافقة','approve',()=>change('approve'))
       action('رفض','danger',()=>change('reject'))
     }else if(row.active===1){
+      if(me.owner)action('منح الإدارة','approve',async()=>{
+        if(confirm('منح '+row.name+' صلاحيات الإدارة؟ سيتمكن من الاطلاع على التكاليف وتعديل الأسعار وإدارة حسابات الموظفين.'))await change('grant-admin')
+      })
       action('حظر','danger',async()=>{
         if(confirm('حظر حساب '+row.name+' وإنهاء جلساته؟'))await change('block')
       })
