@@ -35,8 +35,12 @@ export function validateConfig(config){
   return clean
 }
 export function normalize(input,config){
-  const {size,count,perSheet,weight,points}=input||{}
-  check([50,100].includes(size)&&[count,perSheet].every(n=>Number.isInteger(n)&&n>0&&n<=1e8))
+  const {size,count,sheetCount,weight,points}=input||{}
+  const bySheets=sheetCount!==undefined
+  check(bySheets!==(input?.perSheet!==undefined),'أدخل عدد الشيتات أو عدد الحبات في الشيت')
+  const quantity=bySheets?sheetCount:input.perSheet
+  check([50,100].includes(size)&&[count,quantity].every(n=>Number.isInteger(n)&&n>0&&n<=1e8))
+  const perSheet=bySheets?Math.ceil(count/sheetCount):quantity
   const c=config[size]
   check(Number.isInteger(weight)&&Object.hasOwn(c.paper,weight))
   check(Number.isInteger(points)&&(points===0||Object.hasOwn(c.glue,points)))
@@ -47,12 +51,15 @@ export function normalize(input,config){
   }
   check(typeof input.mold==='boolean')
   order.mold=input.mold
+  // Keep existing fixed-price keys for equivalent orders. Rounding the
+  // capacity back to sheets must never reduce an explicit sheet count.
+  if(bySheets&&sheetCount!==Math.ceil(count/perSheet))order.sheetCount=sheetCount
   return order
 }
 export function calculate(order,config,override=null){
   const {size,count,perSheet,weight,points,printing,silver,varnish,mold}=order
   const c=config[size]
-  const actual=Math.ceil(count/perSheet)
+  const actual=order.sheetCount??Math.ceil(count/perSheet)
   const lots=Math.ceil(actual/1000), billed=lots*1000
   const tier=key=>c[key+'First']+(lots-1)*c[key+'Next']+(lots>1?c[key+'Fixed']:0)
   const sides=value=>(value&1)+(value>>1)
