@@ -13,8 +13,12 @@ if [[ -n "${ECJ:-}" ]]; then
 else
   javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$jar:$bt/core-lambda-stubs.jar" -d "$out/classes" android/MainActivity.java
 fi
-"$bt/d8" --min-api 24 --lib "$jar" --output "$out" "$out"/classes/com/ibdaatduma/cartoncost/team/*.class
+"$bt/d8" --min-api 24 --lib "$jar" --output "$out" "$out"/classes/com/ibdaatduma/cartoncost/cleaninstall/*.class
 (cd "$out" && zip -q app.apk classes.dex)
 "$bt/zipalign" -f 4 "$out/app.apk" "$out/aligned.apk"
-"$bt/apksigner" sign --ks "$KEYSTORE" --ks-pass env:STORE_PASS --out build/Ibdaat-Duma-2.0.apk "$out/aligned.apk"
-"$bt/apksigner" verify --verbose build/Ibdaat-Duma-2.0.apk
+apk=build/Ibdaat-Duma-2.0.1.apk
+"$bt/apksigner" sign --ks "$KEYSTORE" --ks-pass env:STORE_PASS --out "$apk" "$out/aligned.apk"
+"$bt/apksigner" verify --verbose "$apk"
+"$bt/aapt" dump badging "$apk" > "$out/badging.txt"
+grep -Fq "package: name='com.ibdaatduma.cartoncost.cleaninstall'" "$out/badging.txt"
+grep -Fq "launchable-activity: name='com.ibdaatduma.cartoncost.cleaninstall.MainActivity'" "$out/badging.txt"

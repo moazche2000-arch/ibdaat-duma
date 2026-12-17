@@ -1,7 +1,11 @@
-package com.ibdaatduma.cartoncost.team;
+package com.ibdaatduma.cartoncost.cleaninstall;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.provider.Settings;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -15,6 +19,9 @@ public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://ibdaat-duma-pricing.moaz-che-2000.chatgpt.site";
     private WebView web;
     private Button retry;
+    private static final String PREVIOUS = "com.ibdaatduma.cartoncost.team";
+    private AlertDialog conflict;
+    private boolean started;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -70,7 +77,41 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView w,String url){CookieManager.getInstance().flush();}
         });
-        startApp();
+    }
+    private boolean previousInstalled(){
+        try {
+            getPackageManager().getPackageInfo(PREVIOUS, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException absent) {
+            return false;
+        }
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        if(previousInstalled()){
+            web.setVisibility(View.INVISIBLE);
+            retry.setVisibility(View.GONE);
+            started=false;
+            if(conflict==null || !conflict.isShowing()){
+                conflict=new AlertDialog.Builder(this)
+                    .setTitle("إزالة الإصدار 2.0")
+                    .setMessage("يوجد إصدار آخر من إبداعات دوما على هذا الجهاز. افتح معلومات الإصدار 2.0 واختر إلغاء التثبيت، ثم ارجع إلى هنا. ستبقى بيانات حسابك المحفوظة على الخادم.")
+                    .setCancelable(false)
+                    .setNegativeButton("خروج",(d,which)->finish())
+                    .setPositiveButton("معلومات التطبيق",(d,which)->{
+                        try {
+                            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:"+PREVIOUS)));
+                        } catch(ActivityNotFoundException e){
+                            Toast.makeText(this,"احذف الإصدار 2.0 من إعدادات التطبيقات",Toast.LENGTH_LONG).show();
+                            finish();
+                        }
+                    }).show();
+            }
+            return;
+        }
+        if(conflict!=null && conflict.isShowing())conflict.dismiss();
+        if(!started){started=true;startApp();}
     }
     private void failed(){web.setVisibility(View.INVISIBLE);retry.setVisibility(View.VISIBLE);}
     private void startApp(){
