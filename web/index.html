@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10243e">
+<title>إبداعات دوما | تسعير العلب</title>
+<link rel="stylesheet" href="/client/style.css">
+<script defer src="/client/app.js"></script>
+</head>
+<body>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="logo" viewBox="0 0 80 80">
+<path d="M8 24 40 6l32 18-32 18Z" fill="#edc378"/><path d="M8 29 38 46v30L8 59Z" fill="#fff"/><path d="m42 46 30-17v30L42 76Z" fill="#cb9046"/><path d="m21 17 32 18 7-4-32-18Z" fill="#10243e"/><path d="m53 40 7-4v13l-7 4Z" fill="#10243e"/>
+</symbol>
+</defs></svg>
+<div id="loading">جارٍ الاتصال…</div>
+<section id="gate" hidden>
+<div class="welcome">
+<svg viewBox="0 0 80 80"><use href="#logo"/></svg>
+<h1>إبداعات دوما</h1>
+<p>حاسبة تسعير العلب</p>
+</div>
+<form id="login" class="card">
+<h2>تسجيل الدخول</h2>
+<label>اسم المستخدم<input name="name" required autocomplete="username" autocapitalize="none" dir="auto" maxlength="40"></label>
+<label>كلمة السر<div class="secret"><input name="password" required type="password" autocomplete="current-password" dir="ltr" maxlength="128"><button type="button" id="reveal">إظهار</button></div></label>
+<p role="alert" id="error"></p>
+<button class="primary">دخول</button>
+<small>سيبقى حسابك مسجّلًا على هذا الجهاز حتى تسجّل الخروج.</small>
+</form>
+</section>
+<div id="workspace" hidden>
+<header>
+<div class="row wrap"><svg viewBox="0 0 80 80"><use href="#logo"/></svg><div><h1>إبداعات دوما</h1><span id="identity"></span></div>
+<button id="exit">خروج</button></div>
+<nav class="wrap"><button id="projects">المشاريع</button><button id="customers">العملاء</button><button id="settings" hidden>الأسعار</button><button id="accounts" hidden>الحسابات</button></nav>
+</header>
+<main class="wrap">
+<div class="row"><h2>تسعير العلب</h2><small id="status"></small></div>
+<div class="layout">
+<form id="order" class="card">
+<div class="row"><h3>مقاس الشيت <small>سم</small></h3><button id="clear" type="button" class="link">تفريغ</button></div>
+<div class="tabs"><button type="button" data-size="50" dir="ltr" class="selected">70 × 50</button><button type="button" data-size="100" dir="ltr">70 × 100</button></div>
+<div class="grid">
+<label>عدد العلب<input id="count" inputmode="numeric" placeholder="مثال 2500" maxlength="12" required></label>
+<label>علب في الشيت<input id="perSheet" inputmode="numeric" placeholder="مثال 4" maxlength="9" required></label>
+<label>وزن الورق<select id="weight" required></select></label>
+<label>نقاط التلزيق<select id="points"></select></label>
+</div>
+<div id="sheets"></div>
+<h3>الطباعة والتشطيب</h3>
+<div id="finishing"></div>
+<label class="row mold">قالب جديد<input type="checkbox" id="mold"></label>
+</form>
+<div>
+<section class="card result">
+<div id="quote" aria-live="polite"></div>
+<div id="actions" hidden>
+<div class="grid"><button id="share">مشاركة السعر</button><button id="save">حفظ المشروع</button></div>
+<button id="override" hidden>تحديد سعرَي البيع لهذا الطلب</button>
+</div>
+</section>
+<section class="card" hidden id="details"></section>
+</div>
+</div>
+</main>
+</div>
+<dialog id="modal"><div class="row heading"><h2 id="caption"></h2><button id="close" aria-label="إغلاق">×</button></div><div id="panel"></div></dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

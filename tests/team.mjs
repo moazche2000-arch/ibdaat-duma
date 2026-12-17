@@ -1,0 +1,90 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {pbkdf2Sync,randomBytes} from 'node:crypto'
+import worker from '../dist/server/index.js'
+import {database} from '../local.mjs'
+import {calculate,defaults,normalize,validateConfig} from '../pricing.mjs'
+
+const order={size:50,count:2500,perSheet:1,weight:250,points:0,printing:1,silver:0,varnish:0,mold:false}
+test('ceil to full thousands after converting boxes to sheets',()=>{
+  for(const [count,perSheet,expected] of [[1,1,1000],[999,1,1000],[1000,1,1000],[1001,1,2000],[2000,1,2000],[2500,1,3000],[2500,3,1000],[4001,2,3000]]){
+    for(const size of [50,100]){
+      const r=calculate({...order,size,count,perSheet},defaults)
+      assert.equal(r.billed,expected)
+      const c=defaults[size],lots=expected/1000
+      assert.equal(r.costs.printing,c.printFirst+(lots-1)*c.printNext+(lots>1?c.printFixed:0))
+      assert.equal(r.costs.cutting,c.cutFirst+(lots-1)*c.cutNext+(lots>1?c.cutFixed:0))
+      assert.equal(r.costs.paper,c.paper[250]*c.factor*lots*10)
+    }
+  }
+})
+test('coatings use charged sheets per face, glue uses boxes and die is charged once',()=>{
+  const r=calculate({...order,printing:3,silver:3,varnish:1,mold:true,points:1},defaults)
+  const c=defaults[50]
+  assert.equal(r.costs.silver,c.silver*6000)
+  assert.equal(r.costs.varnish,c.varnish*3000)
+  assert.equal(r.costs.glue,c.glue[1]*2500)
+  assert.equal(r.costs.mold,c.mold)
+  assert.equal(r.costs.printing,2*(c.printFirst+2*c.printNext+c.printFixed))
+  assert.throws(()=>normalize({...order,count:0},defaults))
+  assert.throws(()=>normalize({...order,weight:999},defaults))
+  const edited=structuredClone(defaults)
+  edited[50].minMargin=edited[50].normalMargin+1
+  assert.throws(()=>validateConfig(edited))
+})
+test('registration, approval, persistent session, privacy, synchronization and revocation',async()=>{
+  const password=randomBytes(15).toString('hex'),salt=randomBytes(16)
+  const env={DB:database(),ADMIN_HASH:salt.toString('hex')+':'+pbkdf2Sync(password,salt,100000,32,'sha256').toString('hex')}
+  function device(){
+    let cookie=''
+    return async(path,body={},status=200)=>{
+      const req=new Request('https://local.test/api/'+path,{method:'POST',headers:{Cookie:cookie,'content-type':'application/json'},body:JSON.stringify(body)})
+      const res=await worker.fetch(req,env)
+      const data=await res.json()
+      assert.equal(res.status,status,path+' '+(data.error||''))
+      if(res.headers.has('set-cookie')){
+        const header=res.headers.get('set-cookie')
+        assert.match(header,/HttpOnly; Secure; SameSite=Strict; Max-Age=/)
+        cookie=header.split(';')[0]
+      }
+      return data
+    }
+  }
+  const a=device(),b=device(),c=device()
+  const user={name:'موظف',password}
+  assert.equal((await worker.fetch(new Request('https://local.test/'),env)).status,404)
+  assert.equal((await worker.fetch(new Request('https://local.test/client/'),env)).status,401)
+  await b('register',{name:'Doma',password},400)
+  await b('register',{...user,admin:true,active:1})
+  await b('login',user,403)
+  await b('quote',{order},401)
+  await a('login',{name:'Doma',password})
+  assert.equal((await a('users')).rows[0].active,-1)
+  await a('approve',{name:user.name})
+  await b('login',user)
+  await c('login',user)
+  assert.equal((await b('me')).admin,false)
+  for(const path of ['rates','rates-save','users','approve','create','password','toggle','special'])await b(path,{admin:true},403)
+  const {rates,version}=await a('rates')
+  const old=await b('quote',{order})
+  assert.deepEqual(Object.keys(old.result),['minimum'])
+  rates[50].paper[250]+=50
+  await a('rates-save',{rates,version})
+  await a('rates-save',{rates,version},409)
+  const next=await b('quote',{order})
+  assert.ok(next.result.minimum>old.result.minimum)
+  assert.equal((await c('me')).version,next.version)
+  const pair={minimum:8.5,normal:12}
+  await a('special',{order,pair,version:next.version})
+  assert.deepEqual((await b('quote',{order})).result,{minimum:8.5})
+  assert.equal((await a('quote',{order})).result.normal,12)
+  await b('save',{kind:'project',title:'Test',order:{...order,costs:{},margin:0}})
+  assert.deepEqual((await c('records',{kind:'project'})).rows[0].order,order)
+  assert.equal((await a('records',{kind:'project'})).rows.length,0)
+  await a('toggle',{name:user.name})
+  await b('me',{},401)
+  await c('quote',{order},401)
+  await a('toggle',{name:'doma'},400)
+  await a('logout')
+  await a('me',{},401)
+})
