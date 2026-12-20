@@ -16,7 +16,7 @@ fi
 "$bt/d8" --min-api 24 --lib "$jar" --output "$out" "$out"/classes/com/ibdaatduma/cartoncost/cleaninstall/*.class
 (cd "$out" && zip -q app.apk classes.dex)
 "$bt/zipalign" -f 4 "$out/app.apk" "$out/aligned.apk"
-apk=build/Ibdaat-Duma-2.0.1.apk
+apk=build/Ibdaat-Duma-2.0.2.apk
 "$bt/apksigner" sign --ks "$KEYSTORE" --ks-pass env:STORE_PASS --out "$apk" "$out/aligned.apk"
 "$bt/apksigner" verify --verbose "$apk"
 "$bt/aapt" dump badging "$apk" > "$out/badging.txt"

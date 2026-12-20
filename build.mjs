@@ -1,6 +1,7 @@
 import {readFileSync as read,writeFileSync as write,mkdirSync,cpSync,existsSync} from 'node:fs'
 const src=file=>read(file,'utf8')
 const files=Object.fromEntries(['index.html','style.css','app.js'].map(name=>[name,src('web/'+name)]))
+files['index.html']=files['index.html'].replaceAll('<!-- company-logo -->',src('web/brand.svg').trim())
 mkdirSync('dist/server',{recursive:true})
 const code=src('pricing.mjs')+'\n'+src('api.mjs').replace(/^import .*\n/,'')+'\nconst release='+Date.now()+'\nconst files='+JSON.stringify(files)+'\n'+src('worker.mjs')
 write('dist/server/index.js',code.replace(/^export (?!default )/gm,''))
