@@ -1,11 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.ibdaatduma.cartoncost.cleaninstall" android:versionCode="202" android:versionName="2.0.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.ibdaatduma.cartoncost.cleaninstall" android:versionCode="203" android:versionName="2.0.3">
   <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <queries>
     <package android:name="com.ibdaatduma.cartoncost.team"/>
   </queries>
   <application android:allowBackup="false" android:supportsRtl="true" android:usesCleartextTraffic="false"
-    android:label="إبداعات دوما" android:roundIcon="@drawable/logo" android:icon="@drawable/logo" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    android:label="حاسبة العلب" android:roundIcon="@drawable/logo" android:icon="@drawable/logo" android:theme="@android:style/Theme.Material.Light.NoActionBar">
     <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
