@@ -40,6 +40,7 @@ nav button{flex:1}
 #settings{background:linear-gradient(135deg,#c99a4b52,#ffffff19);border-color:#e8c788db}
 .tabs{gap:10px;max-width:398px}
 .sticky .tabs{margin-top:-16px;padding:0 8px}
+#sizes button:only-child{grid-column:1/-1}
 .tabs button{font-size:1rem;color:#18355A;background:#FFFDF8;border:1px solid #C3AA73;border-radius:16px;box-shadow:0 8px 18px #12233c1a}
 .tabs .selected{color:white;background:linear-gradient(135deg,#08766F,#14877f);border-color:transparent;box-shadow:0 8px 20px #08766f42}
 .tabs .selected:nth-child(2){background:linear-gradient(135deg,#8B3E4B,#B15B46 64%,#B27B36);box-shadow:0 8px 20px #8b3e4b42}

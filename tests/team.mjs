@@ -106,6 +106,16 @@ test('registration, approval, persistent session, privacy, synchronization and r
   await b('login',user)
   await c('login',user)
   assert.equal((await b('me')).admin,false)
+  const large={...order,size:100}
+  const largeBySheets={...large,perSheet:undefined,sheetCount:2500}
+  assert.deepEqual(Object.keys((await a('me')).choices),['50','100'])
+  assert.deepEqual(Object.keys((await b('me')).choices),['50'])
+  const largeResult=(await a('quote',{order:large})).result
+  assert.equal(largeResult.billed,3000)
+  for(const item of [large,largeBySheets]){
+    const denied=await b('quote',{order:item,admin:true},403)
+    assert.deepEqual(Object.keys(denied),['error'])
+  }
   for(const path of ['rates','rates-save','users','approve','create','password','block','unblock','reject','special'])await b(path,{admin:true},403)
   const {rates,version}=await a('rates')
   const old=await b('quote',{order})
@@ -113,6 +123,8 @@ test('registration, approval, persistent session, privacy, synchronization and r
   await b('grant-admin',{name:user.name,owner:true},403)
   await a('grant-admin',{name:user.name})
   assert.equal((await b('me')).admin,true)
+  assert.deepEqual(Object.keys((await b('me')).choices),['50','100'])
+  assert.deepEqual((await b('quote',{order:largeBySheets})).result,largeResult)
   assert.equal((await c('me')).owner,false)
   assert.equal((await c('users')).rows.find(row=>row.name===user.name).admin,1)
   const privileged=(await b('quote',{order})).result
@@ -125,6 +137,9 @@ test('registration, approval, persistent session, privacy, synchronization and r
   await b('password',{name:'Doma',password},403)
   await a('block',user,403)
   await a('revoke-admin',user)
+  await b('quote',{order:large},403)
+  await c('quote',{order:largeBySheets},403)
+  assert.deepEqual(Object.keys((await c('me')).choices),['50'])
   await b('rates',{},403)
   assert.equal((await c('me')).admin,false)
   assert.deepEqual((await c('quote',{order})).result,old.result)

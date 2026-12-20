@@ -116,11 +116,22 @@ function populate(data){
   $('mold').checked=!!data.mold
   update()
 }
-document.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{
-  drafts[size]=order()
-  const next=Number(b.dataset.size)
-  populate(drafts[next]||{size:next})
-})
+function displaySizes(){
+  $('sizes').replaceChildren(...Object.keys(me.choices).map(key=>{
+    const next=Number(key),b=document.createElement('button')
+    b.type='button'
+    b.dir='ltr'
+    b.dataset.size=key
+    b.textContent='70 × '+key
+    b.classList.toggle('selected',size===next)
+    b.onclick=()=>{
+      if(!me?.choices[next]||size===next)return
+      drafts[size]=order()
+      populate(drafts[next]||{size:next})
+    }
+    return b
+  }))
+}
 $('clear').onclick=()=>populate({size})
 $('order').onsubmit=e=>e.preventDefault()
 $('order').onfocusin=e=>{
@@ -226,6 +237,11 @@ async function refresh(force=false){
       closeModal()
       $('details').replaceChildren()
       displayRole()
+      if(!me.choices[size]){
+        populate(drafts[50]||{size:50})
+        connection(true)
+        return
+      }
     }
     if(changed||roleChanged||force||!connected){
       choices()
@@ -242,6 +258,8 @@ async function refresh(force=false){
   }finally{polling=false}
 }
 function displayRole(){
+  for(const key of Object.keys(drafts))if(!me.choices[key])delete drafts[key]
+  displaySizes()
   $('identity').textContent=me.name+(me.admin?' · مدير':'')
   show('management',me.admin)
   show('sheets',me.admin)
@@ -280,7 +298,7 @@ async function sendPrice(key){
 const field=(id,label,value='')=>'<label>'+label+'<input id="'+id+'" type="number" min="0" step="any" required inputmode="decimal" value="'+value+'"></label>'
 $('override').onclick=()=>{
   const o=order(),version=me.version
-  modal('سعر البيع للعلبة','<form id="pair"><p>يُطبَّق السعران على جميع الموظفين عند تطابق المقاس والكمية وكل المواصفات. يبقيان ثابتين حتى تعيد الحساب التلقائي.</p><div class="grid">'+field('normal','السعر الطبيعي',result.normal)+field('min','أدنى سعر للبيع',result.minimum)+'</div><button class="primary">اعتماد السعرين</button><button type="button" id="automatic">العودة للحساب التلقائي</button></form>')
+  modal('سعر البيع للعلبة','<form id="pair"><p>يُطبَّق السعران على الحسابات المسموح لها باستخدام هذا المقاس عند تطابق المقاس والكمية وكل المواصفات. يبقيان ثابتين حتى تعيد الحساب التلقائي.</p><div class="grid">'+field('normal','السعر الطبيعي',result.normal)+field('min','أدنى سعر للبيع',result.minimum)+'</div><button class="primary">اعتماد السعرين</button><button type="button" id="automatic">العودة للحساب التلقائي</button></form>')
   const save=async pair=>{await api('special',{order:o,pair,version});closeModal();await refresh(true)}
   $('pair').onsubmit=handle(()=>save({minimum:num('min'),normal:num('normal')}))
   $('automatic').onclick=handle(()=>save(null))
@@ -334,9 +352,13 @@ function ratesForm(data){
   }
   render()
 }
-$('settings').onclick=handle(async()=>ratesForm(await api('rates')))
+$('settings').onclick=handle(async()=>{
+  const data=await api('rates')
+  if(me?.admin)ratesForm(data)
+})
 async function users(){
   const {rows}=await api('users')
+  if(!me?.admin)return
   modal('إدارة الحسابات','<div id="requests"></div><div id="members"></div>')
   const pending=rows.filter(row=>row.active===-1)
   $('requests').innerHTML='<h3>طلبات التسجيل ('+pending.length+')</h3>'+(pending.length?'':'<p>لا توجد طلبات بانتظار الموافقة.</p>')
