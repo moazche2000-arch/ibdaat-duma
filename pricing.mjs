@@ -63,18 +63,21 @@ export function calculate(order,config,override=null){
   const lots=Math.ceil(actual/1000), billed=lots*1000
   const tier=key=>c[key+'First']+(lots-1)*c[key+'Next']+(lots>1?c[key+'Fixed']:0)
   const sides=value=>(value&1)+(value>>1)
+  const rates={silver:c.silver,glue:points?c.glue[points]:0}
+  // Lamination is charged per actual sheet face. Glue is priced per box
+  // using the total rate for the selected point count.
   const costs={
     paper:c.paper[weight]*c.factor*billed/100,
     cutting:tier('cut'),printing:tier('print')*sides(printing),
-    silver:c.silver*billed*sides(silver),varnish:c.varnish*billed*sides(varnish),
-    glue:points?c.glue[points]*count:0,mold:mold?c.mold:0
+    silver:rates.silver*actual*sides(silver),varnish:c.varnish*billed*sides(varnish),
+    glue:rates.glue*count,mold:mold?c.mold:0
   }
   const total=Object.values(costs).reduce((a,b)=>a+b,0)
   const unit=total/count
   const sell=margin=>Math.ceil(Number((unit*(100+margin)).toPrecision(14)))/100
   const minimum=override?.minimum??sell(c.minMargin)
   const normal=override?.normal??sell(c.normalMargin)
-  return {actual,billed,costs,total,unit,minimum,normal,manual:!!override}
+  return {actual,billed,rates,costs,total,unit,minimum,normal,manual:!!override}
 }
 export function fixedPrices(pair){
   check(validMoney(pair?.minimum)&&validMoney(pair?.normal)&&pair.minimum>0&&pair.normal>=pair.minimum,

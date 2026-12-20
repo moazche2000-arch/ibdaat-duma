@@ -177,6 +177,19 @@ function update(){
   timer=setTimeout(()=>quote(id,o),160)
 }
 const line=(label,value)=>'<div class="row line"><span>'+label+'</span><b>'+value+'</b></div>'
+function costLine(label,key,value,r,o){
+  const rate=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:12})
+  let formula=''
+  if(key==='silver'&&r.rates){
+    const faces=o.silver===3?'وجهين':'وجه واحد'
+    formula=fmt(r.actual,0)+' شيت × '+rate(r.rates.silver)+' ر.س × '+faces
+  }
+  if(key==='glue'&&r.rates){
+    formula=fmt(o.count,0)+' علبة × '+rate(r.rates.glue)+' ر.س'
+    label+=' ('+(o.points===1?'نقطة واحدة':o.points===2?'نقطتان':o.points+(o.points<=10?' نقاط':' نقطة'))+')'
+  }
+  return line(label+(formula?'<small class="calculation">'+formula+'</small>':''),money(value))
+}
 async function quote(id,o){
   try{
     const data=await api('quote',{order:o})
@@ -190,7 +203,7 @@ async function quote(id,o){
     if(me.admin&&r.costs){
       if(r.manual)$('quote').innerHTML+='<small> · سعران ثابتان لهذا الطلب</small>'
       const labels={paper:'الورق',cutting:'التكسير',printing:'الطباعة',silver:'السولفان',varnish:'الورنيش',glue:'التلزيق',mold:'القالب'}
-      $('details').innerHTML='<h3>تفاصيل التكلفة</h3>'+Object.entries(r.costs).filter(([,n])=>n).map(([k,n])=>line(labels[k],money(n))).join('')+line('إجمالي التكلفة',money(r.total))+line('تكلفة العلبة',fmt(r.unit,4)+' ر.س')
+      $('details').innerHTML='<h3>تفاصيل التكلفة</h3>'+Object.entries(r.costs).filter(([,n])=>n).map(([k,n])=>costLine(labels[k],k,n,r,o)).join('')+line('إجمالي التكلفة',money(r.total))+line('تكلفة العلبة',fmt(r.unit,4)+' ر.س')
       show('details')
     }
     return r
@@ -290,7 +303,7 @@ function ratesForm(data){
     group('الزيادة على التكلفة',fields({normalMargin:'نسبة السعر الطبيعي %',minMargin:'نسبة أدنى سعر %'}))+
     custom('paper','سعر الرزمة لكل 100 شيت','جرام')+fields({factor:'معامل سعر الشيت'})+
     tier('cut','التكسير')+tier('print','الطباعة لكل وجه')+
-    group('التشطيب والقالب',fields({silver:'سولفان للشيت والوجه',varnish:'ورنيش للشيت والوجه',mold:'القالب الجديد'}))+
+    group('التشطيب والقالب',fields({silver:'سولفان للشيت الفعلي لكل وجه',varnish:'ورنيش للشيت والوجه',mold:'القالب الجديد'}))+
     custom('glue','التلزيق لكل علبة','نقطة')+'</div><button type="button" id="resetRates">استعادة الافتراضي لهذا المقاس</button><button class="primary price-save">حفظ الأسعار للمقاسين</button></form>'
     modal('الأسعار الأساسية',html)
     function read(){

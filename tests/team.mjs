@@ -36,10 +36,10 @@ test('ceil to full thousands after converting boxes to sheets',()=>{
     }
   }
 })
-test('coatings use charged sheets per face, glue uses boxes and die is charged once',()=>{
+test('lamination uses actual sheets, varnish uses billed sheets and die is charged once',()=>{
   const r=calculate({...order,printing:3,silver:3,varnish:1,mold:true,points:1},defaults)
   const c=defaults[50]
-  assert.equal(r.costs.silver,c.silver*6000)
+  assert.equal(r.costs.silver,c.silver*5000)
   assert.equal(r.costs.varnish,c.varnish*3000)
   assert.equal(r.costs.glue,c.glue[1]*2500)
   assert.equal(r.costs.mold,c.mold)
@@ -49,6 +49,27 @@ test('coatings use charged sheets per face, glue uses boxes and die is charged o
   const edited=structuredClone(defaults)
   edited[50].minMargin=edited[50].normalMargin+1
   assert.throws(()=>validateConfig(edited))
+})
+test('charge actual sheets per laminated face and the selected glue rate per box',()=>{
+  const {perSheet,...spec}=order
+  for(const size of [50,100]){
+    const c=defaults[size]
+    for(const [qty,actual] of [[{sheetCount:1},1],[{sheetCount:1000},1000],[{sheetCount:1001},1001],[{sheetCount:2500},2500],[{perSheet:3},834]]){
+      for(const [silver,faces] of [[0,0],[1,1],[2,1],[3,2]]){
+        for(const points of [0,...Object.keys(c.glue).map(Number)]){
+          const item=normalize({...spec,...qty,size,silver,points},defaults)
+          const r=calculate(item,defaults)
+          const glueRate=points?c.glue[points]:0
+          assert.equal(r.actual,actual)
+          assert.equal(r.costs.silver,c.silver*actual*faces)
+          assert.equal(r.costs.glue,glueRate*spec.count)
+          assert.deepEqual(r.rates,{silver:c.silver,glue:glueRate})
+          const baseline=calculate({...item,silver:0,points:0},defaults)
+          assert.ok(Math.abs(r.total-baseline.total-c.silver*actual*faces-glueRate*spec.count)<1e-8)
+        }
+      }
+    }
+  }
 })
 test('registration, approval, persistent session, privacy, synchronization and revocation',async()=>{
   const password=randomBytes(15).toString('hex'),salt=randomBytes(16)
