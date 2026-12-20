@@ -89,6 +89,8 @@ input[role=switch]:checked:before{transform:translateX(-20px)}
 #details{margin-top:16px;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e6d8bc}
 #details h3{background:#F7F0E2;color:#18355A;padding:7px 12px;font-size:.94rem}
 #details .line{font-size:.92rem;padding-inline:12px}
+#details .calculation{display:block;margin-top:2px;font-variant-numeric:tabular-nums}
+#details .line b{margin-inline-start:auto}
 #panel .approve,.share-options .normal-price{background:#e4f5eb;color:#166645}
 #panel .danger,.share-options .minimum-price{background:#ffeded}
 #panel .tabs{margin:auto}
