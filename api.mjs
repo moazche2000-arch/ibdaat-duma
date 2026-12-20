@@ -79,13 +79,15 @@ export async function api(req,env){
       cookie(token)
     }
     const {name,version}=row,owner=name==='Doma',admin=owner||row.is_admin===1
+    const allowedSizes=admin?[50,100]:[50]
     const rates=JSON.parse(row.rates),specials=JSON.parse(row.specials)
     if(path==='me'){
       const choices={}
-      for(const size of [50,100])choices[size]={weights:Object.keys(rates[size].paper),points:Object.keys(rates[size].glue)}
+      for(const size of allowedSizes)choices[size]={weights:Object.keys(rates[size].paper),points:Object.keys(rates[size].glue)}
       return reply({name,admin,owner,version,choices,release:env.RELEASE})
     }
     if(path==='quote'){
+      check(allowedSizes.includes(body.order?.size),'هذا المقاس غير متاح لحسابك',403)
       const order=normalize(body.order,rates)
       const result=calculate(order,rates,specials[JSON.stringify(order)])
       return reply({version,result:admin?result:{normal:result.normal,minimum:result.minimum}})
