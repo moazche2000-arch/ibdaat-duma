@@ -1,7 +1,7 @@
 :root{--navy:#10243e;--teal:#00695f;--gold:#efc478;--light:#F6F1E8;--line:#D8CCB5;--gray:#57677a;font:16px/1.65 Tahoma,Arial,sans-serif;color:var(--navy);background:var(--light)}
 *{box-sizing:border-box}
 body,h1,h2,h3,p,form{margin:0}
-.sprite,[hidden]{display:none!important}
+[hidden]{display:none!important}
 h1{font-size:1.35rem}h2{font-size:1.22rem}h3{font-size:1.04rem}
 button,input,select{font:inherit;color:inherit;min-width:0}
 button{background:#ecf1f4;border:none;border-radius:11px;cursor:pointer;padding:8px 14px;min-height:42px;font-weight:bold;font-size:.92rem}
@@ -19,7 +19,9 @@ small{color:var(--gray);font-size:.84rem;font-weight:normal}
 #loading{padding:30vh 20px;text-align:center}
 #gate{min-height:100vh;background:linear-gradient(var(--navy) 0 44%,var(--light) 44%);padding:clamp(35px,10vh,125px) 16px}
 .welcome{text-align:center;color:white;margin-bottom:24px}
-.welcome svg{width:74px}.welcome h1{font-size:1.85rem}.welcome p{color:var(--gold)}
+.company-logo{line-height:0;background:white;border-radius:12px;box-shadow:0 3px 12px #020c1f30;padding:7px 10px}
+.company-logo svg{display:block;width:100%;height:auto}
+.welcome .company-logo{width:min(100%,290px);padding:14px 18px;border-radius:18px;margin:0 auto 14px}.welcome p{color:var(--gold)}
 #login{max-width:410px;margin:auto;padding:26px;box-shadow:0 12px 42px #10243e19}
 #login label{margin-top:17px}#login small{display:block;text-align:center;margin-top:16px}
 .secret{display:flex;gap:8px;align-items:baseline}.secret button{font-size:.82rem}
@@ -28,10 +30,10 @@ body{min-height:100vh;background:linear-gradient(#F6F1E8,#F8F5EF);color:#13263F;
 .sticky{position:sticky;top:0;z-index:2}
 header,.heading{color:white;background:linear-gradient(135deg,#07172D,#0F2746 58%,#183A61)}
 header{border-radius:0 0 34px 34px;box-shadow:0 12px 28px #08132538;padding:10px 0 26px}
-.brand-icon{background:linear-gradient(135deg,#E8C98A,#C99A4B 68%,#A8792E);box-shadow:0 6px 12px #c99a4b55;font-size:22px;line-height:42px;width:42px;text-align:center;border-radius:12px}
-.brand div:nth-child(2){flex:1;min-width:0}
-.brand h1{font-size:1.16rem;line-height:1.4}
-.brand p{font-size:.8rem;color:#E8D7B0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand .company-logo{width:clamp(125px,42vw,179px);flex-shrink:0}
+.account{flex:1;min-width:0}
+.account p{font-weight:bold;font-size:1rem}
+#identity{color:#E8D7B0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.85rem}
 header button{border:1px solid #e8d7b080;background:#ffffff16;font-size:.88rem;min-height:39px;padding:5px 12px}
 nav{display:flex;gap:8px;padding-top:10px}
 nav button{flex:1}
@@ -55,8 +57,6 @@ nav button{flex:1}
 .fields input,.fields select{text-align:center;font-weight:700;color:#13263F;border-radius:12px;margin-top:8px;padding:6px;scroll-margin-top:190px}
 .fields input{direction:ltr}
 .fields .total-boxes,#quantityHint{grid-column:1/-1}
-.fields label.total-boxes{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:10px}
-.fields .total-boxes input{margin:0}
 .fields input.derived{color:var(--ink);background:var(--tint);border-color:var(--edge)}
 #quantityHint{color:var(--ink);text-align:center;font-size:.85rem}
 .fields label:focus-within{border-color:var(--dot);box-shadow:0 0 0 3px var(--tint)}
@@ -117,13 +117,18 @@ dialog{background:#FFFDF8}
   .fields select{font-size:.93rem}
   .fields span{min-height:21px}
   .tabs button{font-size:.91rem}
-  .brand h1{font-size:1.08rem}
-  .brand p{font-size:.76rem}
+  .brand{gap:8px}
+  .account p{font-size:.9rem}
+  #identity{font-size:.77rem}
+  #exit{padding:5px 9px}
   #finishing{padding:3px 12px}
   #finishing label{padding:8px 0}
   .results-body{padding:10px 12px}
 }
 @media(max-width:355px){
+  .brand .company-logo{padding:6px 8px;width:40vw}
+  .account p{font-size:.82rem}
+  .fields .total-boxes span{min-height:21px}
   .fields span{font-size:.81rem;min-height:36px}
   .fields select{font-size:.85rem}
   .normal-price b{font-size:1.42rem}
