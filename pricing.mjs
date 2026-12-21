@@ -6,14 +6,18 @@ const base = {
   printFirst:100, printNext:25,printFixed:0,
   silver:0.01,varnish:0.01,mold:100,minMargin:10,normalMargin:20
 }
-export const defaults = {50:base,100:{...base,factor:1,cutFirst:200,printFirst:200,printFixed:10}}
+export const defaults = {50:base,45:smallSheetRates(base),100:{...base,factor:1,cutFirst:200,printFirst:200,printFixed:10}}
 export function check(test,message='تحقق من القيم المدخلة',status=400){
   if(!test)throw Object.assign(new Error(message),{status})
+}
+export const sheetSizes=[50,45,100]
+export function smallSheetRates(source){
+  return {...source,paper:{...source.paper},glue:{...source.glue},factor:0.5}
 }
 const validMoney = value=>Number.isFinite(value)&&value>=0&&value<=1e6
 export function validateConfig(config){
   const clean={}
-  for(const size of [50,100]){
+  for(const size of sheetSizes){
     const c=config?.[size], d=clean[size]={}
     for(const key of Object.keys(base)){
       if(key==='paper'||key==='glue'){
@@ -39,7 +43,7 @@ export function normalize(input,config){
   const bySheets=sheetCount!==undefined
   check(bySheets!==(input?.perSheet!==undefined),'أدخل عدد الشيتات أو عدد الحبات في الشيت')
   const quantity=bySheets?sheetCount:input.perSheet
-  check([50,100].includes(size)&&[count,quantity].every(n=>Number.isInteger(n)&&n>0&&n<=1e8))
+  check(sheetSizes.includes(size)&&[count,quantity].every(n=>Number.isInteger(n)&&n>0&&n<=1e8))
   const perSheet=bySheets?Math.ceil(count/sheetCount):quantity
   const c=config[size]
   check(Number.isInteger(weight)&&Object.hasOwn(c.paper,weight))

@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id)
 const show=(id,visible=true)=>$(id).hidden=!visible
 const escapeText=s=>String(s).replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';')
 const fmt=(n,d=2)=>n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})
+const sizeLabel=n=>n===45?'64 × 45':'70 × '+n
 const money=n=>fmt(n)+' ر.س'
 const digits=s=>s.replace(/[٠-٩۰-۹]/g,x=>String(x.charCodeAt(0)&15)).replace(/[,٬ ]/g,'')
 const num=id=>Number(digits($(id).value))
@@ -108,7 +109,7 @@ function populate(data){
   size=data.size
   quantitySource=data.sheetCount!==undefined?'sheetCount':'perSheet'
   $('calculator').dataset.sheet=size
-  $('sizeText').textContent='70 × '+size
+  $('sizeText').textContent=sizeLabel(size)
   document.querySelectorAll('[data-size]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.size)===size))
   choices()
   for(const k of ['count','perSheet','sheetCount','weight','points'])$(k).value=data[k]||(k==='points'?'0':'')
@@ -117,12 +118,12 @@ function populate(data){
   update()
 }
 function displaySizes(){
-  $('sizes').replaceChildren(...Object.keys(me.choices).map(key=>{
-    const next=Number(key),b=document.createElement('button')
+  $('sizes').replaceChildren(...me.sizes.map(next=>{
+    const b=document.createElement('button')
     b.type='button'
     b.dir='ltr'
-    b.dataset.size=key
-    b.textContent='70 × '+key
+    b.dataset.size=next
+    b.textContent=sizeLabel(next)
     b.classList.toggle('selected',size===next)
     b.onclick=()=>{
       if(!me?.choices[next]||size===next)return
@@ -288,7 +289,7 @@ async function sendPrice(key){
   if(r[key]!==expected)return notify('تغيّر السعر. راجع العرض ثم شاركه مجددًا.')
   const sheets=o.sheetCount??Math.ceil(o.count/o.perSheet)
   const capacity=o.perSheet??Math.ceil(o.count/sheets)
-  const text=['إبداعات دوما','المقاس '+o.size+' × 70 سم','الكمية '+fmt(o.count,0)+' علبة','عدد الشيتات '+fmt(sheets,0),'الحبات في الشيت '+fmt(capacity,0),
+  const text=['إبداعات دوما','المقاس \u2066'+sizeLabel(o.size)+'\u2069 سم','الكمية '+fmt(o.count,0)+' علبة','عدد الشيتات '+fmt(sheets,0),'الحبات في الشيت '+fmt(capacity,0),
     'الورق '+o.weight+' جم','نقاط التلزيق '+o.points,...Object.keys(finish).map(k=>finish[k]+' '+sides[o[k]]),
     o.mold?'قالب جديد':'بدون قالب جديد',(key==='normal'?'السعر الطبيعي ':'أدنى سعر للبيع ')+money(r[key])+' للعلبة'].join('\n')
   if(window.DumaShare)window.DumaShare.send(text)
@@ -317,12 +318,12 @@ function ratesForm(data){
     function tier(key,title){
       return group(title,fields({[key+'First']:'أول ألف',[key+'Next']:'كل ألف إضافية',[key+'Fixed']:'رسم مرة بعد الألف الأولى'}))
     }
-    const html='<div class="tabs">'+[50,100].map(n=>'<button dir="ltr" id="tab'+n+'" class="'+(active===n?'selected':'')+'">70 × '+n+'</button>').join('')+'</div><form id="ratesForm"><p>كل القيم بالريال. الأسعار الثابتة لطلب محدد تبقى كما هي عند تغيير الهوامش.</p><div>'+
+    const html='<div class="tabs">'+me.sizes.map(n=>'<button dir="ltr" id="tab'+n+'" class="'+(active===n?'selected':'')+'">'+sizeLabel(n)+'</button>').join('')+'</div><form id="ratesForm" data-sheet="'+active+'"><p>كل القيم بالريال. الأسعار الثابتة لطلب محدد تبقى كما هي عند تغيير الهوامش.</p><div>'+
     group('الزيادة على التكلفة',fields({normalMargin:'نسبة السعر الطبيعي %',minMargin:'نسبة أدنى سعر %'}))+
     custom('paper','سعر الرزمة لكل 100 شيت','جرام')+fields({factor:'معامل سعر الشيت'})+
     tier('cut','التكسير')+tier('print','الطباعة لكل وجه')+
     group('التشطيب والقالب',fields({silver:'سولفان للشيت الفعلي لكل وجه',varnish:'ورنيش للشيت والوجه',mold:'القالب الجديد'}))+
-    custom('glue','التلزيق لكل علبة','نقطة')+'</div><button type="button" id="resetRates">استعادة الافتراضي لهذا المقاس</button><button class="primary price-save">حفظ الأسعار للمقاسين</button></form>'
+    custom('glue','التلزيق لكل علبة','نقطة')+'</div><button type="button" id="resetRates">استعادة الافتراضي لهذا المقاس</button><button class="primary price-save">حفظ الأسعار</button></form>'
     modal('الأسعار الأساسية',html)
     function read(){
       if(!$('ratesForm').reportValidity())return false
@@ -332,7 +333,7 @@ function ratesForm(data){
       }
       return true
     }
-    for(const n of [50,100])$('tab'+n).onclick=()=>{if(read()){active=n;render()}}
+    for(const n of me.sizes)$('tab'+n).onclick=()=>{if(read()){active=n;render()}}
     for(const key of ['paper','glue'])$('add'+key).onclick=()=>{
       if(!read())return
       const value=digits(prompt(key==='paper'?'وزن الورق بالجرام':'عدد نقاط التلزيق')||'')
