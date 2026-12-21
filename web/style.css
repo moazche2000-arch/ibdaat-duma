@@ -38,14 +38,16 @@ header button{border:1px solid #e8d7b080;background:#ffffff16;font-size:.88rem;m
 nav{display:flex;gap:8px;padding-top:10px}
 nav button{flex:1}
 #settings{background:linear-gradient(135deg,#c99a4b52,#ffffff19);border-color:#e8c788db}
-.tabs{gap:10px;max-width:398px}
+.tabs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;max-width:398px}
 .sticky .tabs{margin-top:-16px;padding:0 8px}
-#sizes button:only-child{grid-column:1/-1}
-.tabs button{font-size:1rem;color:#18355A;background:#FFFDF8;border:1px solid #C3AA73;border-radius:16px;box-shadow:0 8px 18px #12233c1a}
+.tabs button{padding-inline:4px;white-space:nowrap;font-size:1rem;color:#18355A;background:#FFFDF8;border:1px solid #C3AA73;border-radius:16px;box-shadow:0 8px 18px #12233c1a}
 .tabs .selected{color:white;background:linear-gradient(135deg,#08766F,#14877f);border-color:transparent;box-shadow:0 8px 20px #08766f42}
-.tabs .selected:nth-child(2){background:linear-gradient(135deg,#8B3E4B,#B15B46 64%,#B27B36);box-shadow:0 8px 20px #8b3e4b42}
+.tabs [data-size="45"]:not(.selected),#tab45:not(.selected){color:#5B3494;border-color:#AF96D1;background:#F7F2FF}
+.tabs [data-size="45"].selected,#tab45.selected,#ratesForm[data-sheet="45"] .price-save{background:linear-gradient(135deg,#57308F,#8052BA);box-shadow:0 8px 20px #56349538}
+.tabs [data-size="100"].selected,#tab100.selected{background:linear-gradient(135deg,#8B3E4B,#B15B46 64%,#B27B36);box-shadow:0 8px 20px #8b3e4b42}
 #calculator{--edge:#B8DDD9;--dot:#138B82;--ink:#075D58;--tint:#DDF5F1;--banner:linear-gradient(135deg,#075D58,#0C8179);
   background:linear-gradient(#F0FAF8,#FBFFFE);border:1px solid var(--edge);border-radius:24px;margin:14px auto 32px;padding:14px;box-shadow:0 14px 38px #12233c0f}
+#calculator[data-sheet="45"]{--edge:#D6C5ED;--dot:#7951AE;--ink:#56318B;--tint:#EFE6FC;--banner:linear-gradient(135deg,#57308F,#8052BA);background:linear-gradient(#F5EFFF,#FDFCFF)}
 #calculator[data-sheet="100"]{--edge:#E2C4BB;--dot:#9D4C58;--ink:#74303D;--tint:#F7E2DD;--banner:linear-gradient(135deg,#74303D,#A55252 70%,#B37A4A);background:linear-gradient(#FFF5F2,#FFFCF8)}
 .link{color:var(--ink,var(--teal));background:transparent;padding:6px 10px}
 .controls{margin-bottom:10px}
@@ -95,6 +97,8 @@ input[role=switch]:checked:before{transform:translateX(-20px)}
 #panel .approve,.share-options .normal-price{background:#e4f5eb;color:#166645}
 #panel .danger,.share-options .minimum-price{background:#ffeded}
 #panel .tabs{margin:auto}
+#ratesForm[data-sheet="45"]{--teal:#633798;--ink:#56318B;--line:#D6C5ED}
+#ratesForm[data-sheet="45"] h3{color:var(--ink)}
 dialog{color:inherit;width:min(580px,96%);max-height:90vh;padding:0;overscroll-behavior:contain}
 dialog::backdrop{background:#041528aa}
 body:has(dialog[open]){overflow:hidden}

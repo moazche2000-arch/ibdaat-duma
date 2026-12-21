@@ -8,7 +8,7 @@ import {calculate,defaults,normalize,validateConfig} from '../pricing.mjs'
 const order={size:50,count:2500,perSheet:1,weight:250,points:0,printing:1,silver:0,varnish:0,mold:false}
 test('use the entered sheet count even when rounding capacity would cross a pricing tier',()=>{
   const {perSheet,...base}=order
-  for(const size of [50,100]){
+  for(const size of [50,45,100]){
     for(const [sheetCount,capacity,billed] of [[1,2500,1000],[500,5,1000],[1000,3,1000],[1001,3,2000],[2500,1,3000]]){
       const normalized=normalize({...base,size,sheetCount},defaults)
       assert.equal(normalized.perSheet,capacity)
@@ -26,7 +26,7 @@ test('use the entered sheet count even when rounding capacity would cross a pric
 })
 test('ceil to full thousands after converting boxes to sheets',()=>{
   for(const [count,perSheet,expected] of [[1,1,1000],[999,1,1000],[1000,1,1000],[1001,1,2000],[2000,1,2000],[2500,1,3000],[2500,3,1000],[4001,2,3000]]){
-    for(const size of [50,100]){
+    for(const size of [50,45,100]){
       const r=calculate({...order,size,count,perSheet},defaults)
       assert.equal(r.billed,expected)
       const c=defaults[size],lots=expected/1000
@@ -52,7 +52,7 @@ test('lamination uses actual sheets, varnish uses billed sheets and die is charg
 })
 test('charge actual sheets per laminated face and the selected glue rate per box',()=>{
   const {perSheet,...spec}=order
-  for(const size of [50,100]){
+  for(const size of [50,45,100]){
     const c=defaults[size]
     for(const [qty,actual] of [[{sheetCount:1},1],[{sheetCount:1000},1000],[{sheetCount:1001},1001],[{sheetCount:2500},2500],[{perSheet:3},834]]){
       for(const [silver,faces] of [[0,0],[1,1],[2,1],[3,2]]){
@@ -89,6 +89,13 @@ test('registration, approval, persistent session, privacy, synchronization and r
       return data
     }
   }
+  // Simulate a live two-size installation with edited prices and custom options.
+  const legacy=structuredClone(defaults)
+  delete legacy[45]
+  legacy[50].paper[275]=88
+  legacy[50].glue[7]=0.27
+  legacy[50].cutFirst+=40
+  env.DB.prepare('INSERT INTO pricing VALUES(1,1,?,?)').bind(JSON.stringify(legacy),'{}').run()
   const a=device(),b=device(),c=device()
   const user={name:'موظف',password}
   assert.equal((await worker.fetch(new Request('https://local.test/'),env)).status,404)
@@ -108,8 +115,8 @@ test('registration, approval, persistent session, privacy, synchronization and r
   assert.equal((await b('me')).admin,false)
   const large={...order,size:100}
   const largeBySheets={...large,perSheet:undefined,sheetCount:2500}
-  assert.deepEqual(Object.keys((await a('me')).choices),['50','100'])
-  assert.deepEqual(Object.keys((await b('me')).choices),['50'])
+  assert.deepEqual(Object.keys((await a('me')).choices),['45','50','100'])
+  assert.deepEqual(Object.keys((await b('me')).choices),['45','50'])
   const largeResult=(await a('quote',{order:large})).result
   assert.equal(largeResult.billed,3000)
   for(const item of [large,largeBySheets]){
@@ -118,12 +125,22 @@ test('registration, approval, persistent session, privacy, synchronization and r
   }
   for(const path of ['rates','rates-save','users','approve','create','password','block','unblock','reject','special'])await b(path,{admin:true},403)
   const {rates,version}=await a('rates')
+  assert.deepEqual((await a('me')).sizes,[50,45,100])
+  assert.deepEqual((await b('me')).sizes,[50,45])
+  assert.deepEqual(rates[45],legacy[50])
+  await a('rates-save',{rates:legacy,version},409)
+  const small={...order,size:45}
+  const custom={...small,weight:275,points:7,printing:3,silver:3,varnish:2,mold:true}
+  const first=(await a('quote',{order:custom})).result
+  assert.equal(first.costs.paper,88/2*3000/100)
+  assert.deepEqual(first,(await a('quote',{order:{...custom,size:50}})).result)
   const old=await b('quote',{order})
+  assert.deepEqual(await b('quote',{order:small}),old)
   assert.deepEqual(Object.keys(old.result),['normal','minimum'])
   await b('grant-admin',{name:user.name,owner:true},403)
   await a('grant-admin',{name:user.name})
   assert.equal((await b('me')).admin,true)
-  assert.deepEqual(Object.keys((await b('me')).choices),['50','100'])
+  assert.deepEqual(Object.keys((await b('me')).choices),['45','50','100'])
   assert.deepEqual((await b('quote',{order:largeBySheets})).result,largeResult)
   assert.equal((await c('me')).owner,false)
   assert.equal((await c('users')).rows.find(row=>row.name===user.name).admin,1)
@@ -139,7 +156,7 @@ test('registration, approval, persistent session, privacy, synchronization and r
   await a('revoke-admin',user)
   await b('quote',{order:large},403)
   await c('quote',{order:largeBySheets},403)
-  assert.deepEqual(Object.keys((await c('me')).choices),['50'])
+  assert.deepEqual(Object.keys((await c('me')).choices),['45','50'])
   await b('rates',{},403)
   assert.equal((await c('me')).admin,false)
   assert.deepEqual((await c('quote',{order})).result,old.result)
@@ -149,8 +166,27 @@ test('registration, approval, persistent session, privacy, synchronization and r
   const next=await b('quote',{order})
   assert.ok(next.result.minimum>old.result.minimum)
   assert.equal((await c('me')).version,next.version)
+  assert.deepEqual((await b('quote',{order:small})).result,old.result)
   const pair={minimum:8.5,normal:12}
   await a('special',{order,pair,version:next.version})
+  assert.deepEqual((await b('quote',{order})).result,pair)
+  assert.deepEqual((await b('quote',{order:small})).result,old.result)
+  const editing=await a('rates')
+  editing.rates[45].paper[250]=320
+  editing.rates[45].glue[7]=1
+  editing.rates[45].paper[325]=165
+  const saved=await a('rates-save',editing)
+  const after=(await a('rates')).rates
+  assert.deepEqual(after[50],rates[50])
+  assert.deepEqual(after[100],rates[100])
+  assert.equal(after[45].glue[7],1)
+  assert.equal((await a('quote',{order:small})).result.costs.paper,4800)
+  const options=(await b('me')).choices
+  assert(options[45].weights.includes('325')&&!options[50].weights.includes('325'))
+  assert.deepEqual((await b('quote',{order})).result,pair)
+  const ownPair={minimum:3,normal:4}
+  await a('special',{order:small,pair:ownPair,version:saved.version})
+  assert.deepEqual((await b('quote',{order:small})).result,ownPair)
   assert.deepEqual((await b('quote',{order})).result,pair)
   const direct={...order,sheetCount:2500}
   delete direct.perSheet
@@ -179,8 +215,13 @@ test('registration, approval, persistent session, privacy, synchronization and r
   await a('logout')
   await a('me',{},401)
 })
-test('default markups on both sizes use the unit cost',()=>{
-  for(const size of [50,100]){
+test('64 × 45 starts with independent default paper and glue tables and half paper cost',()=>{
+  assert.deepEqual(defaults[45],defaults[50])
+  for(const key of ['paper','glue'])assert.notEqual(defaults[45][key],defaults[50][key])
+  assert.equal(defaults[45].factor,0.5)
+})
+test('default markups on all sizes use the unit cost',()=>{
+  for(const size of [50,45,100]){
     const r=calculate({...order,size},defaults)
     assert.equal(defaults[size].minMargin,10)
     assert.equal(defaults[size].normalMargin,20)

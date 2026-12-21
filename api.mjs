@@ -1,4 +1,4 @@
-import {check,defaults,validateConfig,normalize,calculate,fixedPrices} from './pricing.mjs'
+import {check,defaults,sheetSizes,smallSheetRates,validateConfig,normalize,calculate,fixedPrices} from './pricing.mjs'
 const enc=new TextEncoder()
 const hex=buf=>Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('')
 const random=n=>hex(crypto.getRandomValues(new Uint8Array(n)))
@@ -79,12 +79,15 @@ export async function api(req,env){
       cookie(token)
     }
     const {name,version}=row,owner=name==='Doma',admin=owner||row.is_admin===1
-    const allowedSizes=admin?[50,100]:[50]
+    const allowedSizes=admin?sheetSizes:[50,45]
     const rates=JSON.parse(row.rates),specials=JSON.parse(row.specials)
+    // Older price lists have two sizes. Snapshot the saved 70 × 50 rates
+    // before applying edits. All pricing writes persist the three sizes.
+    if(!rates[45])rates[45]=smallSheetRates(rates[50])
     if(path==='me'){
       const choices={}
       for(const size of allowedSizes)choices[size]={weights:Object.keys(rates[size].paper),points:Object.keys(rates[size].glue)}
-      return reply({name,admin,owner,version,choices,release:env.RELEASE})
+      return reply({name,admin,owner,version,choices,sizes:allowedSizes,release:env.RELEASE})
     }
     if(path==='quote'){
       check(allowedSizes.includes(body.order?.size),'هذا المقاس غير متاح لحسابك',403)
@@ -97,7 +100,10 @@ export async function api(req,env){
     if(path==='rates-save'||path==='special'){
       check(body.version===version,'تغيّرت الأسعار. أعد فتح النافذة ثم حاول مجددًا',409)
       let next=rates
-      if(path==='rates-save')next=validateConfig(body.rates)
+      if(path==='rates-save'){
+        check(body.rates?.[45],'تحدّثت المقاسات. أعد فتح إعدادات الأسعار ثم حاول مجددًا',409)
+        next=validateConfig(body.rates)
+      }
       else{
         const k=JSON.stringify(normalize(body.order,rates))
         if(body.pair===null)delete specials[k]
