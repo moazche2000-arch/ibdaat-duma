@@ -71,7 +71,7 @@ export function calculate(order,config,override=null){
   // Lamination is charged per actual sheet face. Glue is priced per box
   // using the total rate for the selected point count.
   const costs={
-    paper:c.paper[weight]*c.factor*billed/100,
+    paper:c.paper[weight]*c.factor*actual/100,
     cutting:tier('cut'),printing:tier('print')*sides(printing),
     silver:rates.silver*actual*sides(silver),varnish:c.varnish*billed*sides(varnish),
     glue:rates.glue*count,mold:mold?c.mold:0

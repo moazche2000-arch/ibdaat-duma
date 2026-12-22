@@ -15,6 +15,8 @@ test('use the entered sheet count even when rounding capacity would cross a pric
       const actual=calculate(normalized,defaults)
       assert.equal(actual.actual,sheetCount)
       assert.equal(actual.billed,billed)
+      const c=defaults[size]
+      assert.equal(actual.costs.paper,c.paper[250]*c.factor*sheetCount/100)
     }
     const byCapacity=normalize({...order,size,perSheet:5},defaults)
     assert.deepEqual(normalize({...base,size,sheetCount:500},defaults),byCapacity)
@@ -24,7 +26,7 @@ test('use the entered sheet count even when rounding capacity would cross a pric
   }
   assert.throws(()=>normalize({...order,sheetCount:5},defaults))
 })
-test('ceil to full thousands after converting boxes to sheets',()=>{
+test('use actual sheets for paper and full thousands for printing and cutting',()=>{
   for(const [count,perSheet,expected] of [[1,1,1000],[999,1,1000],[1000,1,1000],[1001,1,2000],[2000,1,2000],[2500,1,3000],[2500,3,1000],[4001,2,3000]]){
     for(const size of [50,45,100]){
       const r=calculate({...order,size,count,perSheet},defaults)
@@ -32,7 +34,7 @@ test('ceil to full thousands after converting boxes to sheets',()=>{
       const c=defaults[size],lots=expected/1000
       assert.equal(r.costs.printing,c.printFirst+(lots-1)*c.printNext+(lots>1?c.printFixed:0))
       assert.equal(r.costs.cutting,c.cutFirst+(lots-1)*c.cutNext+(lots>1?c.cutFixed:0))
-      assert.equal(r.costs.paper,c.paper[250]*c.factor*lots*10)
+      assert.equal(r.costs.paper,c.paper[250]*c.factor*Math.ceil(count/perSheet)/100)
     }
   }
 })
@@ -132,7 +134,7 @@ test('registration, approval, persistent session, privacy, synchronization and r
   const small={...order,size:45}
   const custom={...small,weight:275,points:7,printing:3,silver:3,varnish:2,mold:true}
   const first=(await a('quote',{order:custom})).result
-  assert.equal(first.costs.paper,88/2*3000/100)
+  assert.equal(first.costs.paper,88/2*2500/100)
   assert.deepEqual(first,(await a('quote',{order:{...custom,size:50}})).result)
   const old=await b('quote',{order})
   assert.deepEqual(await b('quote',{order:small}),old)
@@ -180,7 +182,7 @@ test('registration, approval, persistent session, privacy, synchronization and r
   assert.deepEqual(after[50],rates[50])
   assert.deepEqual(after[100],rates[100])
   assert.equal(after[45].glue[7],1)
-  assert.equal((await a('quote',{order:small})).result.costs.paper,4800)
+  assert.equal((await a('quote',{order:small})).result.costs.paper,4000)
   const options=(await b('me')).choices
   assert(options[45].weights.includes('325')&&!options[50].weights.includes('325'))
   assert.deepEqual((await b('quote',{order})).result,pair)
