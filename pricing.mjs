@@ -6,34 +6,52 @@ const base = {
   printFirst:100, printNext:25,printFixed:0,
   silver:0.01,varnish:0.01,mold:100,minMargin:10,normalMargin:20
 }
-export const defaults = {50:base,45:smallSheetRates(base),100:{...base,factor:1,cutFirst:200,printFirst:200,printFixed:10}}
+export const defaults = upgradeRates({50:base,100:{...base,factor:1,cutFirst:200,printFirst:200,printFixed:10}})
 export function check(test,message='تحقق من القيم المدخلة',status=400){
   if(!test)throw Object.assign(new Error(message),{status})
 }
-export const sheetSizes=[50,45,100]
+export const sheetSizes=[50,33,45,100]
+export const paperDivisors={50:2,33:3,100:1}
+export function paperTable(config,size){
+  return size===45?config[45].paper:config.rawPaper
+}
+// Derive all four sizes from the stored list before any edits. The first
+// pricing write saves the snapshot, so later changes never re-seed 70 × 33.
+export function upgradeRates(config){
+  if(config.rawPaper)return config
+  const source=config[50]
+  function operationRates({paper,factor,...operations}){
+    return {...operations,glue:{...operations.glue}}
+  }
+  return {rawPaper:{...source.paper},50:operationRates(source),33:operationRates(source),
+    45:config[45]??smallSheetRates(source),100:operationRates(config[100])}
+}
 export function smallSheetRates(source){
   return {...source,paper:{...source.paper},glue:{...source.glue},factor:0.5}
 }
 const validMoney = value=>Number.isFinite(value)&&value>=0&&value<=1e6
-export function validateConfig(config){
+function validateTable(table,required){
   const clean={}
+  const keys=Object.keys(table||{})
+  check(keys.length<=80)
+  for(const k of new Set([...Object.keys(required),...keys])){
+    check(/^[1-9]\d{0,3}$/.test(k)&&validMoney(table?.[k]))
+    clean[k]=table[k]
+  }
+  return clean
+}
+export function validateConfig(config){
+  const clean={rawPaper:validateTable(config?.rawPaper,base.paper)}
   for(const size of sheetSizes){
     const c=config?.[size], d=clean[size]={}
-    for(const key of Object.keys(base)){
-      if(key==='paper'||key==='glue'){
-        d[key]={}
-        const keys=Object.keys(c?.[key]||{})
-        check(keys.length<=80)
-        for(const k of [...new Set([...Object.keys(base[key]),...keys])]){
-          check(/^[1-9]\d{0,3}$/.test(k)&&validMoney(c?.[key]?.[k]))
-          d[key][k]=c[key][k]
-        }
-      }else{
+    for(const key of Object.keys(defaults[size])){
+      if(key==='paper'||key==='glue')d[key]=validateTable(c?.[key],base[key])
+      else{
         check(validMoney(c?.[key]))
         d[key]=c[key]
       }
     }
-    check(d.factor>0,'معامل الورق يجب أن يكون أكبر من صفر')
+    if(size===45)check(d.factor>0,'معامل الورق يجب أن يكون أكبر من صفر')
     check(d.minMargin<=d.normalMargin,'هامش السعر الطبيعي أقل من هامش الحد الأدنى')
   }
   return clean
@@ -46,7 +64,7 @@ export function normalize(input,config){
   check(sheetSizes.includes(size)&&[count,quantity].every(n=>Number.isInteger(n)&&n>0&&n<=1e8))
   const perSheet=bySheets?Math.ceil(count/sheetCount):quantity
   const c=config[size]
-  check(Number.isInteger(weight)&&Object.hasOwn(c.paper,weight))
+  check(Number.isInteger(weight)&&Object.hasOwn(paperTable(config,size),weight))
   check(Number.isInteger(points)&&(points===0||Object.hasOwn(c.glue,points)))
   const order={size,count,perSheet,weight,points}
   for(const k of ['printing','silver','varnish']){
@@ -71,7 +89,7 @@ export function calculate(order,config,override=null){
   // Lamination is charged per actual sheet face. Glue is priced per box
   // using the total rate for the selected point count.
   const costs={
-    paper:c.paper[weight]*c.factor*actual/100,
+    paper:size===45?c.paper[weight]*c.factor*actual/100:config.rawPaper[weight]*actual/(100*paperDivisors[size]),
     cutting:tier('cut'),printing:tier('print')*sides(printing),
     silver:rates.silver*actual*sides(silver),varnish:c.varnish*billed*sides(varnish),
     glue:rates.glue*count,mold:mold?c.mold:0
