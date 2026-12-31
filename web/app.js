@@ -129,6 +129,7 @@ function displaySizes(){
       if(!me?.choices[next]||size===next)return
       drafts[size]=order()
       populate(drafts[next]||{size:next})
+      window.scrollTo(0,0)
     }
     return b
   }))
@@ -306,10 +307,11 @@ $('override').onclick=()=>{
 }
 const group=(title,html)=>'<h3>'+title+'</h3><div class="grid">'+html+'</div>'
 function ratesForm(data){
-  const {rates,version,defaults}=data
+  const {rates,version,defaults,paperDivisors}=data
   let active=size
   function render(){
-    const c=rates[active]
+    const shared=active==='raw'
+    const c=shared?{paper:rates.rawPaper}:rates[active]
     function fields(map){return Object.entries(map).map(([k,l])=>field('r_'+k,l,c[k])).join('')}
     function custom(key,label,unit){
       return group(label,Object.entries(c[key]).map(([k,v])=>field(key+k,k+' '+unit,v)).join(''))+
@@ -318,13 +320,23 @@ function ratesForm(data){
     function tier(key,title){
       return group(title,fields({[key+'First']:'أول ألف',[key+'Next']:'كل ألف إضافية',[key+'Fixed']:'رسم مرة بعد الألف الأولى'}))
     }
-    const html='<div class="tabs">'+me.sizes.map(n=>'<button dir="ltr" id="tab'+n+'" class="'+(active===n?'selected':'')+'">'+sizeLabel(n)+'</button>').join('')+'</div><form id="ratesForm" data-sheet="'+active+'"><p>كل القيم بالريال. الأسعار الثابتة لطلب محدد تبقى كما هي عند تغيير الهوامش.</p><div>'+
-    group('الزيادة على التكلفة',fields({normalMargin:'نسبة السعر الطبيعي %',minMargin:'نسبة أدنى سعر %'}))+
-    custom('paper','سعر الرزمة لكل 100 شيت','جرام')+fields({factor:'معامل سعر الشيت'})+
-    tier('cut','التكسير')+tier('print','الطباعة لكل وجه')+
-    group('التشطيب والقالب',fields({silver:'سولفان للشيت الفعلي لكل وجه',varnish:'ورنيش للشيت والوجه',mold:'القالب الجديد'}))+
-    custom('glue','التلزيق لكل علبة','نقطة')+'</div><button type="button" id="resetRates">استعادة الافتراضي لهذا المقاس</button><button class="primary price-save">حفظ الأسعار</button></form>'
-    modal('الأسعار الأساسية',html)
+    const rawTab='<button type="button" id="tabRaw" aria-pressed="'+shared+'">أسعار رزم الورق الخام</button>'
+    const tabs='<div class="tabs">'+me.sizes.map(n=>'<button type="button" dir="ltr" id="tab'+n+'" aria-pressed="'+(active===n)+'" class="'+(active===n?'selected':'')+'">'+sizeLabel(n)+'</button>').join('')+'</div>'
+    const paper=active===45
+      ?custom('paper','سعر الرزمة لكل 100 شيت','جرام')+fields({factor:'معامل سعر الشيت'})
+      :'<p class="paper-note">سعر الورق لهذا المقاس = سعر الرزمة الخام <bdi dir="ltr">÷ '+paperDivisors[active]+'</bdi></p>'
+    const content=shared
+      ?'<p>أدخل سعر الرزمة لكل 100 شيت بالريال مرة واحدة. يقسم التطبيق السعر حسب المقاس.</p>'+
+        '<div class="divisors">'+[100,50,33].map(n=>'<div><bdi dir="ltr">'+sizeLabel(n)+'</bdi><strong dir="ltr">÷ '+paperDivisors[n]+'</strong></div>').join('')+'</div>'+
+        custom('paper','سعر الرزمة الخام لكل جراماج','جرام')+
+        '<p>أسعار <bdi dir="ltr">64 × 45</bdi> مستقلة وتُعدّل من تبويب المقاس.</p>'
+      :'<p>كل القيم بالريال. تبقى الأسعار المثبّتة لطلب محدد كما هي عند تغيير الهوامش.</p>'+
+        group('الزيادة على التكلفة',fields({normalMargin:'نسبة السعر الطبيعي %',minMargin:'نسبة أدنى سعر %'}))+
+        paper+tier('cut','التكسير')+tier('print','الطباعة لكل وجه')+
+        group('التشطيب والقالب',fields({silver:'سولفان للشيت الفعلي لكل وجه',varnish:'ورنيش للشيت والوجه',mold:'القالب الجديد'}))+
+        custom('glue','التلزيق لكل علبة','نقطة')+
+        '<button type="button" id="resetRates">استعادة الافتراضي لهذا المقاس</button>'
+    modal('الأسعار الأساسية',rawTab+tabs+'<form id="ratesForm" data-sheet="'+active+'"><div>'+content+'</div><button class="primary price-save">حفظ الأسعار</button></form>')
     function read(){
       if(!$('ratesForm').reportValidity())return false
       for(const k in c){
@@ -333,8 +345,12 @@ function ratesForm(data){
       }
       return true
     }
-    for(const n of me.sizes)$('tab'+n).onclick=()=>{if(read()){active=n;render()}}
-    for(const key of ['paper','glue'])$('add'+key).onclick=()=>{
+    function switchTab(next){
+      if(next!==active&&read()){active=next;render()}
+    }
+    $('tabRaw').onclick=()=>switchTab('raw')
+    for(const n of me.sizes)$('tab'+n).onclick=()=>switchTab(n)
+    for(const key of ['paper','glue'].filter(k=>c[k]))$('add'+key).onclick=()=>{
       if(!read())return
       const value=digits(prompt(key==='paper'?'وزن الورق بالجرام':'عدد نقاط التلزيق')||'')
       if(!value)return
@@ -343,7 +359,7 @@ function ratesForm(data){
       render()
       $(key+value).focus()
     }
-    $('resetRates').onclick=()=>{rates[active]=JSON.parse(JSON.stringify(defaults[active]));render()}
+    if(!shared)$('resetRates').onclick=()=>{rates[active]=JSON.parse(JSON.stringify(defaults[active]));render()}
     $('ratesForm').onsubmit=handle(async()=>{
       if(!read())return
       await api('rates-save',{version,rates})
